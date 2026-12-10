@@ -1,0 +1,40 @@
+# --- Secrets & environment ---
+.env
+.env.*
+!.env.example
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+
+# --- Testing & tooling caches ---
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Local data (datasets are never committed) ---
+data/raw/
+data/processed/
+data/external/
+data/cache/
+
+# --- Model artifacts & outputs ---
+models/*.joblib
+models/*.pkl
+outputs/
+
+# --- Streamlit local secrets ---
+.streamlit/secrets.toml
+
+# --- OS / editor noise ---
+.DS_Store
+Thumbs.db
+.ipynb_checkpoints/
+.vscode/
