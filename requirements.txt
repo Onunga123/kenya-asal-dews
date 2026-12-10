@@ -1,0 +1,17 @@
+streamlit
+pandas
+numpy
+xarray
+geopandas
+scikit-learn
+joblib
+altair
+pydeck
+folium
+streamlit-folium
+pyarrow
+sqlalchemy
+python-dotenv
+requests
+cdsapi
+pytest

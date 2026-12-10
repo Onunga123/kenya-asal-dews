@@ -38,3 +38,10 @@ outputs/
 Thumbs.db
 .ipynb_checkpoints/
 .vscode/
+models/artifacts/
+
+# --- Application logs ---
+logs/*.log
+
+# --- Generated feature data ---
+data/features/
