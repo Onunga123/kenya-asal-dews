@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Proposed.** Awaiting rulings R7 and R8 below, and the PRD_v2 cross-check |
+| Status | **Accepted for Route 1/Route 2 split and R7/R8 (settled below). V11 confirmed. Still open: PRD_v2 cross-check, marked [PRD_v2 check] at each affected point.** |
 | Phase / step | Phase 2A, Step 1 (before any downloader code) |
 | Date | 11 December 2026 |
 | Governs | `src/ingestion/chirps.py`, `src/geospatial/zonal.py` (FR-03 / Handoff T1.2-T1.3) |
@@ -24,7 +24,7 @@ The checks ran through the web-fetch tool and the built-in browser. The workspac
 | V8 | Nodata | The global COGs (the parquet's source) do **not** declare -9999 as nodata. The Africa TIFF nodata tag is **not yet checked** | New information |
 | V9 | geoBoundaries KEN ADM1 API | 47 units, year 2020, **licence "Public Domain"**, source **RCMRD GeoPortal / Africa GeoPortal**, build date 2 Nov 2026 | **No. See C4** |
 | V10 | geoBoundaries KEN ADM2 API | 290 units, year 2020, CC BY 3.0 IGO, source IEBC / OCHA ROSEA, build date 2 Nov 2026 | Yes |
-| V11 | **Six counties present in the parquet as KEN ADM1** | **Not yet verified.** The in-browser check was refused. This is the first PowerShell command (para 8) | Pending |
+| V11 | **Six counties present in the parquet as KEN ADM1** | **Confirmed 11 December 2026.** 47 total units, all six counties matching V9, 12 months each for 2024, rainfall non-negative (para 8) | Yes |
 
 ## 2. Conflicts and gaps that need a ruling
 
@@ -79,12 +79,6 @@ The in-product attribution string credits CHC with both citations from V4.
 - **R7 Route scope and overlap (C2, C3).** Recommendation: keep the approved split. Route 2 rows serve 1981-2023 and Route 1 rows serve 2024 onwards. Route 2 also computes 2024-01 to 2026-10 (34 extra official files) for validation only, which gives a 34-month x 6-county overlap report. This keeps the independent check (assumption A1) intact without changing which route serves which years. **Approved in principle by the user; see the addendum for the implementation.**
 - **R8 Overlap tolerance (C1).** The Blueprint sets <=10% relative difference on at least 3 months, otherwise documented. Recommendation: adopt it as written if PRD_v2 matches. Also report absolute differences, because relative difference is unstable in near-zero dry months (for example, 0.4 mm against 0.6 mm is a 50% difference). Treating such months as documented, rather than failed, would be a new rule, so it needs approval. **Settled by the user: apply the original requirement unchanged; report absolute differences as a supplementary diagnostic only.**
 
-## 8. Outstanding live check (V11)
+## 8. V11 result (confirmed 11 December 2026)
 
-Not yet run/reported by the user. To be revisited before Phase 2A Step 3 (`src/ingestion/chirps.py`) begins.
-
-```powershell
-python -c "import pandas as pd; b='https://data-geo.baobabtech.app/chirps/v3.0/admin/'; six=['Turkana','Marsabit','Wajir','Mandera','Garissa','Isiolo']; u=pd.read_parquet(b+'units.parquet'); k=u[(u.iso3=='KEN')&(u.level=='ADM1')]; print('KEN ADM1 units:', len(k)); print(k[k.shape_name.isin(six)][['shape_id','shape_name','area_inside_km2','chirps_cells','boundary_source','boundary_year','boundary_license']].to_string()); r=pd.read_parquet(b+'2024.parquet'); s=r[(r.iso3=='KEN')&(r.level=='ADM1')&(r.shape_name.isin(six))]; print(s.groupby('shape_name')['month'].agg(['count','min','max'])); print(s['rainfall_mm'].describe().round(2).to_string())"
-```
-
-Expected: 47 KEN ADM1 units. All six counties listed with RCMRD / 2020 / Public Domain, which shows the parquet uses the same ADM1 vintage as V9. Each county shows 12 months, 2024-01 to 2024-12. Rainfall is non-negative. Any other result gets recorded here before Step 3.
+Run against the live parquet. Result: 47 KEN ADM1 units total. All six counties present, matching V9 exactly (RCMRD GeoPortal / Africa GeoPortal, 2020, Public Domain). Each county shows 12 months, 2024-01 to 2024-12, no gaps. Rainfall across the 72 county-months: min 0.49mm, max 247.68mm, mean 42.60mm, all non-negative. No discrepancy from the expected result. V11 is closed; Step 3 (`src/ingestion/chirps.py`) may proceed.
