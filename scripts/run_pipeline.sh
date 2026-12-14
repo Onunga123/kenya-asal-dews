@@ -15,8 +15,16 @@ STEPS=(
   "python -m src.drought_index.compute_dri|||Drought index computation"
 )
 
+redact_secrets() {
+  sed -E \
+    -e 's/((key|api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|password|passwd|secret)[[:space:]]*[=:][[:space:]]*)[^&[:space:]]+/\1REDACTED/Ig' \
+    -e 's/(Bearer[[:space:]]+)[A-Za-z0-9._~+\/-]+/\1REDACTED/Ig' \
+    -e 's#(https?://)[^/@[:space:]]+:[^/@[:space:]]+@#\1REDACTED:REDACTED@#Ig' \
+    -e 's#([?&](key|api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|password|passwd|secret)=)[^&[:space:]#]+#\1REDACTED#Ig'
+}
+
 log() {
-  echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $1" | tee -a "${LOG_FILE}"
+  printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(printf '%s' "$1" | redact_secrets)" | tee -a "${LOG_FILE}"
 }
 
 log "Pipeline run started. Log: ${LOG_FILE}"
@@ -25,7 +33,7 @@ for step in "${STEPS[@]}"; do
   cmd="${step%%|||*}"
   label="${step##*|||}"
   log "Starting: ${label}"
-  if eval "${cmd}" 2>&1 | tee -a "${LOG_FILE}"; then
+  if eval "${cmd}" 2>&1 | redact_secrets | tee -a "${LOG_FILE}"; then
     log "Completed: ${label}"
   else
     exit_code=$?

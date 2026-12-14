@@ -13,4 +13,7 @@ rasterio
 rasterstats
 duckdb
 plotly
-pyyamlmatplotlib
+pyyaml
+matplotlib
+openpyxl
+pypdf

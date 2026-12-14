@@ -15,6 +15,8 @@ st.info(
     "will be introduced in subsequent development phases."
 )
 
+st.warning("SYNTHETIC NDMA DEMONSTRATION DATA — ILLUSTRATIVE ONLY. NOT OFFICIAL NDMA BULLETINS OR OBSERVATIONS.")
+
 st.markdown("### Geographic coverage")
 st.write(
     "Turkana · Marsabit · Wajir · Mandera · Garissa · Isiolo"

@@ -83,7 +83,8 @@ SCHEMA_DDL: list[str] = [
         accessed_at TIMESTAMP NOT NULL,
         sha256 VARCHAR,
         row_count BIGINT,
-        open_status VARCHAR
+        open_status VARCHAR,
+        metadata_json VARCHAR
     );
     """,
     """
@@ -220,17 +221,74 @@ SCHEMA_DDL: list[str] = [
         UNIQUE (subcounty_id, reference_year)
     );
     """,
+    """
+    CREATE TABLE IF NOT EXISTS synthetic_rainfall (
+        synthetic_id VARCHAR PRIMARY KEY,
+        dataset_id VARCHAR NOT NULL,
+        generator_version VARCHAR NOT NULL,
+        generation_timestamp TIMESTAMP NOT NULL,
+        random_seed INTEGER NOT NULL,
+        county_id VARCHAR NOT NULL REFERENCES county(county_id),
+        county_name VARCHAR NOT NULL,
+        year INTEGER NOT NULL,
+        month INTEGER NOT NULL CHECK (month BETWEEN 1 AND 12),
+        rainfall_mm DOUBLE NOT NULL,
+        unit VARCHAR NOT NULL,
+        generation_method VARCHAR NOT NULL,
+        simulation_classification VARCHAR NOT NULL,
+        episode_multiplier DOUBLE NOT NULL,
+        source_status VARCHAR NOT NULL CHECK (source_status = 'SYNTHETIC'),
+        official_observation BOOLEAN NOT NULL CHECK (official_observation = FALSE),
+        UNIQUE (dataset_id, county_id, year, month)
+    );
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS synthetic_ndma (
+        synthetic_ndma_id VARCHAR PRIMARY KEY, dataset_id VARCHAR NOT NULL,
+        generator_version VARCHAR NOT NULL, generation_timestamp TIMESTAMP NOT NULL,
+        random_seed INTEGER NOT NULL, county_id VARCHAR NOT NULL REFERENCES county(county_id),
+        county_name VARCHAR NOT NULL, year INTEGER NOT NULL,
+        month INTEGER NOT NULL CHECK (month BETWEEN 1 AND 12),
+        reporting_period VARCHAR NOT NULL, rainfall_status VARCHAR,
+        simulated_rainfall_mm DOUBLE,
+        vegetation_condition_index DOUBLE, water_availability_index DOUBLE,
+        livelihood_condition_index DOUBLE, food_security_pressure_index DOUBLE,
+        drought_phase VARCHAR, reporting_complete BOOLEAN NOT NULL,
+        simulation_episode VARCHAR NOT NULL,
+        source_status VARCHAR NOT NULL CHECK (source_status = 'SYNTHETIC'),
+        official_ndma_observation BOOLEAN NOT NULL CHECK (official_ndma_observation = FALSE),
+        official_source_url VARCHAR, archive_guid VARCHAR,
+        rainfall_unit VARCHAR NOT NULL, vegetation_unit VARCHAR NOT NULL,
+        water_unit VARCHAR NOT NULL, livelihood_unit VARCHAR NOT NULL,
+        food_security_pressure_unit VARCHAR NOT NULL, provenance_note VARCHAR NOT NULL,
+        UNIQUE (dataset_id, county_id, year, month)
+    );
+    """,
 ]
 
-MIGRATIONS: list[tuple[int, str, list[str]]] = []
+MIGRATIONS: list[tuple[int, str, list[str]]] = [
+    (2, "Add explicit synthetic NDMA units and provenance", [
+        "ALTER TABLE synthetic_ndma ADD COLUMN IF NOT EXISTS rainfall_unit VARCHAR",
+        "ALTER TABLE synthetic_ndma ADD COLUMN IF NOT EXISTS vegetation_unit VARCHAR",
+        "ALTER TABLE synthetic_ndma ADD COLUMN IF NOT EXISTS water_unit VARCHAR",
+        "ALTER TABLE synthetic_ndma ADD COLUMN IF NOT EXISTS livelihood_unit VARCHAR",
+        "ALTER TABLE synthetic_ndma ADD COLUMN IF NOT EXISTS food_security_pressure_unit VARCHAR",
+    ]),
+    (3, "Add synthetic NDMA simulated rainfall field", [
+        "ALTER TABLE synthetic_ndma ADD COLUMN IF NOT EXISTS simulated_rainfall_mm DOUBLE",
+    ]),
+    (4, "Add structured source metadata", [
+        "ALTER TABLE dataset_source ADD COLUMN IF NOT EXISTS metadata_json VARCHAR",
+    ]),
+]
 
-CURRENT_SCHEMA_VERSION = 1
+CURRENT_SCHEMA_VERSION = 4
 
 TABLE_COLUMNS: dict[str, list[str]] = {
     "county": ["county_id", "adm1_name", "adm1_pcode", "centroid_lat", "centroid_lon", "is_corridor"],
     "sub_county": ["subcounty_id", "county_id", "adm2_name", "adm2_pcode", "area_km2"],
     "dataset_source": ["source_id", "dataset_name", "organisation", "access_url", "license",
-                        "accessed_at", "sha256", "row_count", "open_status"],
+                        "accessed_at", "sha256", "row_count", "open_status", "metadata_json"],
     "model_run": ["model_run_id", "algorithm", "label_scheme", "trained_at", "params_json",
                   "metrics_json", "artifact_path", "data_through"],
     "monthly_indicator": ["indicator_id", "admin_id", "admin_level", "year", "month", "chirps_mm",
@@ -254,6 +312,19 @@ TABLE_COLUMNS: dict[str, list[str]] = {
                             "missing_components", "dri_score", "weights_version"],
     "vulnerability_indicator": ["vuln_id", "county_id", "subcounty_id", "reference_year",
                                  "population", "pop_density_km2", "dist_water_km", "data_source"],
+    "synthetic_rainfall": ["synthetic_id", "dataset_id", "generator_version", "generation_timestamp",
+                            "random_seed", "county_id", "county_name", "year", "month", "rainfall_mm",
+                            "unit", "generation_method", "simulation_classification", "episode_multiplier",
+                            "source_status", "official_observation"],
+    "synthetic_ndma": ["synthetic_ndma_id", "dataset_id", "generator_version", "generation_timestamp",
+                       "random_seed", "county_id", "county_name", "year", "month", "reporting_period",
+                       "rainfall_status", "vegetation_condition_index", "water_availability_index",
+                       "simulated_rainfall_mm",
+                       "livelihood_condition_index", "food_security_pressure_index", "drought_phase",
+                       "reporting_complete", "simulation_episode", "source_status",
+                       "official_ndma_observation", "official_source_url", "archive_guid",
+                       "rainfall_unit", "vegetation_unit", "water_unit", "livelihood_unit",
+                       "food_security_pressure_unit", "provenance_note"],
 }
 
 TABLE_PK: dict[str, str] = {
@@ -268,6 +339,8 @@ TABLE_PK: dict[str, str] = {
     "forecast": "forecast_id",
     "drought_risk_index": "dri_id",
     "vulnerability_indicator": "vuln_id",
+    "synthetic_rainfall": "synthetic_id",
+    "synthetic_ndma": "synthetic_ndma_id",
 }
 
 NaturalKey = Union[tuple[str, ...], Callable[[Mapping[str, Any]], tuple[str, ...]]]
@@ -305,6 +378,8 @@ NATURAL_KEYS: dict[str, NaturalKey] = {
     "forecast": ("admin_id", "model_run_id", "target_year", "target_month"),
     "drought_risk_index": ("admin_id", "year", "month"),
     "vulnerability_indicator": _vulnerability_key,
+    "synthetic_rainfall": ("dataset_id", "county_id", "year", "month"),
+    "synthetic_ndma": ("dataset_id", "county_id", "year", "month"),
 }
 
 

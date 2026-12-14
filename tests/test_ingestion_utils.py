@@ -25,6 +25,59 @@ def test_redact_url_case_insensitive_and_no_key_present():
     assert utils.redact_url(plain) == plain
 
 
+@pytest.mark.parametrize("name", ["api_key", "Authorization", "password", "access_token", "refresh-token"])
+def test_redact_url_masks_sensitive_query_values(name):
+    value = "SYNTHETIC_SECRET_VALUE"
+    redacted = utils.redact_url(f"https://example.com/path?{name}={value}&safe=1")
+    assert value not in redacted
+    assert "safe=1" in redacted
+
+
+def test_redact_url_masks_embedded_credentials():
+    redacted = utils.redact_url("https://synthetic-user:SYNTHETIC_PASSWORD@example.com/data")
+    assert "SYNTHETIC_PASSWORD" not in redacted
+    assert "REDACTED:REDACTED@" in redacted
+
+
+def test_validate_download_url_rejects_unsafe_destinations(monkeypatch):
+    monkeypatch.setattr(utils.socket, "getaddrinfo", lambda *args, **kwargs: [(None, None, None, None, ("93.184.216.34", 443))])
+    assert utils.validate_download_url("https://www.geoboundaries.org/file", approved_hosts={"www.geoboundaries.org"})
+    for url in ("http://www.geoboundaries.org/file", "https://unexpected.example/file", "https://user:pass@www.geoboundaries.org/file", "not a url"):
+        with pytest.raises(ValueError):
+            utils.validate_download_url(url, approved_hosts={"www.geoboundaries.org"})
+
+
+def test_download_validates_redirect_and_rejects_downgrade(monkeypatch, tmp_path):
+    monkeypatch.setattr(utils.socket, "getaddrinfo", lambda *args, **kwargs: [(None, None, None, None, ("93.184.216.34", 443))])
+    session = MagicMock()
+    session.request.return_value = MagicMock(status_code=302, headers={"Location": "http://www.geoboundaries.org/file"})
+    with pytest.raises(ValueError, match="HTTPS"):
+        utils.download_file("https://www.geoboundaries.org/file", tmp_path / "x", session=session)
+    assert session.request.call_count == 1
+
+
+def test_download_rejects_private_redirect_before_request(monkeypatch, tmp_path):
+    monkeypatch.setattr(utils.socket, "getaddrinfo", lambda *args, **kwargs: [(None, None, None, None, ("93.184.216.34", 443))] if args[0] == "www.geoboundaries.org" else [(None, None, None, None, ("127.0.0.1", 443))])
+    session = MagicMock()
+    session.request.return_value = MagicMock(status_code=302, headers={"Location": "https://data.chc.ucsb.edu/file"})
+    with pytest.raises(ValueError, match="internal"):
+        utils.download_file("https://www.geoboundaries.org/file", tmp_path / "x", session=session)
+    assert session.request.call_count == 1
+
+
+def test_redirect_loop_and_limit_are_rejected(monkeypatch):
+    monkeypatch.setattr(utils.socket, "getaddrinfo", lambda *args, **kwargs: [(None, None, None, None, ("93.184.216.34", 443))])
+    session = MagicMock()
+    session.request.side_effect = [
+        MagicMock(status_code=302, headers={"Location": "https://www.geoboundaries.org/a"}),
+        MagicMock(status_code=302, headers={"Location": "https://www.geoboundaries.org/b"}),
+        MagicMock(status_code=302, headers={"Location": "https://www.geoboundaries.org/a"}),
+    ]
+    with pytest.raises(ValueError, match="loop"):
+        utils._request_with_redirects("HEAD", "https://www.geoboundaries.org/start", session=session, timeout=1)
+    assert session.request.call_count == 3
+
+
 def test_backoff_exponential_and_retry_after():
     assert utils.backoff(1) == 2.0
     assert utils.backoff(2) == 4.0
@@ -93,27 +146,26 @@ def test_download_file_full_then_skip(tmp_path):
 
     def make_session():
         session = MagicMock()
-        head_resp = MagicMock(headers={"Content-Length": str(len(content))})
-        session.head.return_value = head_resp
-        get_resp = MagicMock()
+        head_resp = MagicMock(status_code=200, headers={"Content-Length": str(len(content))})
+        get_resp = MagicMock(status_code=200, headers={})
         get_resp.raise_for_status = MagicMock()
         get_resp.iter_content.return_value = [content]
         get_resp.__enter__ = lambda s: get_resp
         get_resp.__exit__ = lambda s, *a: None
-        session.get.return_value = get_resp
+        session.request.side_effect = [head_resp, get_resp]
         return session
 
     session1 = make_session()
-    result1 = utils.download_file("https://example.com/f.bin", dest, session=session1)
+    result1 = utils.download_file("https://www.geoboundaries.org/f.bin", dest, session=session1)
     assert result1["skipped"] is False
     assert dest.exists()
     assert dest.stat().st_size == len(content)
     assert not dest.with_suffix(dest.suffix + ".part").exists()
 
     session2 = make_session()
-    result2 = utils.download_file("https://example.com/f.bin", dest, session=session2)
+    result2 = utils.download_file("https://www.geoboundaries.org/f.bin", dest, session=session2)
     assert result2["skipped"] is True
-    session2.get.assert_not_called()
+    assert session2.request.call_count == 1
 
 
 def test_log_provenance_redacts_and_trims_url():
