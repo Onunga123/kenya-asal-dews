@@ -1,0 +1,81 @@
+{
+  "config_name": "phase3_analysis",
+  "config_version": "1.0.0",
+  "description": "Phase 3 synthetic-first analytical foundation: registry, period, SPI, indicator, feature, target, path and protection rules. Approved defaults recorded 14 December 2026.",
+  "admin_level": "adm1",
+  "counties": [
+    {"admin_id": "KE-43", "county_name": "Turkana"},
+    {"admin_id": "KE-25", "county_name": "Marsabit"},
+    {"admin_id": "KE-24", "county_name": "Mandera"},
+    {"admin_id": "KE-46", "county_name": "Wajir"},
+    {"admin_id": "KE-07", "county_name": "Garissa"},
+    {"admin_id": "KE-09", "county_name": "Isiolo"}
+  ],
+  "period": {"start": "1981-01", "end": "2026-12"},
+  "expected_months_per_county": 552,
+  "expected_panel_rows": 3312,
+  "spi": {
+    "scales_months": [1, 3, 6],
+    "distribution": "gamma_with_zero_rain_probability",
+    "fit_grouping": "county_and_calendar_month",
+    "calibration_start": "1981-01",
+    "calibration_end": "2020-12",
+    "min_valid_per_fit": 20,
+    "plausible_range": [-4.0, 4.0],
+    "out_of_range_policy": "flag_not_drop",
+    "insufficient_history_reason": "insufficient_spi_history"
+  },
+  "indicators": {
+    "normal_definition": "calendar-month mean over the SPI calibration window, per county and per source",
+    "percent_of_normal_unit": "ratio",
+    "rolling_sum_windows_months": [3, 6, 12]
+  },
+  "features": {
+    "lags_months": [1, 2, 3, 6, 12],
+    "rolling_windows_months": [1, 3, 6, 12],
+    "rolling_min_periods": "full_window",
+    "seasonal_encoding": ["month_sin", "month_cos", "season_long_rains", "season_short_rains"]
+  },
+  "target": {
+    "primary_name": "target_drought_next_month",
+    "type": "binary",
+    "horizon_months": 1,
+    "cutoff_rule": "features for month t use only information available at or before month t; the target describes month t+1"
+  },
+  "synthetic": {
+    "dataset_id": "kenya_asal_phase3_synthetic_panel_v1",
+    "generator_version": "phase3-synthetic-generator-1.0.0",
+    "analysis_version": "phase3-analysis-1.0.0",
+    "random_seed": 20261214,
+    "generation_timestamp": "2026-12-14T00:00:00+00:00",
+    "observation_noise": {"rainfall_cv": 0.18, "temperature_sd": 1.2, "monitoring_sd": 0.06},
+    "county_profiles": {
+      "KE-43": {"annual_rainfall_mm": 210, "temperature_c": 31.0, "vulnerability": 0.88, "water_baseline": 0.28},
+      "KE-25": {"annual_rainfall_mm": 285, "temperature_c": 28.0, "vulnerability": 0.80, "water_baseline": 0.34},
+      "KE-24": {"annual_rainfall_mm": 305, "temperature_c": 30.5, "vulnerability": 0.86, "water_baseline": 0.30},
+      "KE-46": {"annual_rainfall_mm": 270, "temperature_c": 30.0, "vulnerability": 0.84, "water_baseline": 0.31},
+      "KE-07": {"annual_rainfall_mm": 375, "temperature_c": 29.0, "vulnerability": 0.72, "water_baseline": 0.42},
+      "KE-09": {"annual_rainfall_mm": 430, "temperature_c": 25.0, "vulnerability": 0.62, "water_baseline": 0.48}
+    }
+  },
+  "source_classifications": ["REAL", "SYNTHETIC", "COMPUTED", "SUPPLIED", "CACHE"],
+  "paths": {
+    "derived_root": "data/processed/phase3",
+    "feature_root": "data/features/phase3",
+    "protection_dir": "data/processed/phase3/_protection",
+    "boundaries_adm1": "data/raw/geometry/geoBoundaries-KEN-ADM1.geojson",
+    "warehouse": "data/processed/warehouse.duckdb"
+  },
+  "protection": {
+    "file_roots": ["data", "docs/source", "docs/decisions"],
+    "extra_files": [
+      "config/admin_mapping.csv",
+      "docs/phase2-runbook.md",
+      "_recon_ipc.py",
+      "_recon_ipc2.py",
+      "_recon_ipc3.py"
+    ],
+    "exclude_prefixes": ["data/processed/phase3/", "data/features/phase3/"],
+    "exclude_files": ["data/processed/warehouse.duckdb", "data/processed/warehouse.duckdb.wal"]
+  }
+}
