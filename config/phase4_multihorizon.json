@@ -1,0 +1,41 @@
+{
+  "config_name": "phase4_multihorizon",
+  "config_version": "1.0.0",
+  "dataset_root": "data/processed/phase3/synthetic_v1",
+  "feature_file": "features.parquet",
+  "manifest_file": "manifest.json",
+  "output_root": "data/processed/phase4_multihorizon",
+  "random_seed": 20261214,
+  "horizons_months": [1, 2, 3],
+  "target_source": "drought_status",
+  "prediction_contract": "information available through issue month t predicts drought status at t+h",
+  "splits": {
+    "train_end": "2015-12-01",
+    "validation_start": "2016-01-01",
+    "validation_end": "2020-12-01",
+    "test_start": "2021-01-01",
+    "inference_issue_month": "2026-12-01"
+  },
+  "historical_oos": {
+    "strategy": "fixed_origin_model_trained_through_validation",
+    "start_issue_month": "2021-01-01",
+    "note": "Historical predictions are genuine fixed-origin out-of-sample forecasts; no test labels are used for fitting, selection, or thresholding."
+  },
+  "missingness": {
+    "strategy": "median_imputation_fit_on_training_only",
+    "max_feature_missing_fraction": 0.20
+  },
+  "predictor_policy": {
+    "version": "phase4-predictors-1.0.0",
+    "source": "config/phase4_ml.json",
+    "excluded_categories": ["target", "target_date", "contemporaneous_outcome", "monitoring_or_ipc", "provenance", "identifier"]
+  },
+  "models": {
+    "logistic_regression": {"C": 1.0, "max_iter": 2000, "class_weight": "balanced"},
+    "random_forest": {"n_estimators": 300, "max_depth": 8, "min_samples_leaf": 4, "class_weight": "balanced", "n_jobs": 1},
+    "hist_gradient_boosting": {"max_iter": 150, "max_leaf_nodes": 15, "learning_rate": 0.05, "l2_regularization": 1.0}
+  },
+  "selection": {"metric": "average_precision", "threshold_metric": "f1", "threshold_grid_start": 0.20, "threshold_grid_stop": 0.81, "threshold_grid_step": 0.05},
+  "baseline": {"persistence_column": "drought_status", "majority": "training_prevalence"},
+  "provenance": {"source_classification": "SYNTHETIC", "synthetic_provenance": true, "warning": "Metrics and predictions are synthetic-data demonstrations, not official observations or independently validated real-world forecasts."}
+}
