@@ -1,0 +1,43 @@
+{
+  "config_name": "phase5_dri",
+  "config_version": "1.0.0",
+  "phase5_version": "1.0.0",
+  "phase3_root": "data/processed/phase3/synthetic_v1",
+  "phase3_manifest": "manifest.json",
+  "phase3_input": "indices.parquet",
+  "phase4_root": "data/processed/phase4_multihorizon",
+  "phase4_manifest": "manifest.json",
+  "phase4_prediction": "predictions/latest_all_horizons.parquet",
+  "output_root": "data/processed/phase5_dri",
+  "weights": {"hazard": 0.45, "food_security": 0.30, "vulnerability": 0.25},
+  "hazard": {
+    "historical_inputs": ["spi_3m", "spi_6m"],
+    "spi_clip_min": -2.0,
+    "spi_clip_max": 0.0,
+    "forward_method": "phase4_predicted_drought_probability_times_100",
+    "missing_policy": "mean_of_available_spi_components; unavailable_if_none"
+  },
+  "food_security": {
+    "source_column": "ipc_like_phase",
+    "mapping": {"Minimal": 0.0, "Stressed": 50.0, "Crisis": 100.0},
+    "unknown_policy": "missing",
+    "forward_method": "latest_known_issue_month_persistence"
+  },
+  "vulnerability": {
+    "source_column": "vulnerability_index",
+    "input_range": [0.0, 1.0],
+    "forward_method": "latest_known_issue_month_persistence"
+  },
+  "classification": {
+    "method": "fixed_interpretable_0_100_thresholds",
+    "thresholds": {"very_low_max": 20.0, "low_max": 40.0, "moderate_max": 60.0, "high_max": 80.0},
+    "labels": ["Very Low", "Low", "Moderate", "High", "Very High"]
+  },
+  "counties_source": "config/phase3_analysis.json",
+  "provenance": {
+    "source_classification": "SYNTHETIC",
+    "synthetic_provenance": true,
+    "official_ipc_observations_used": false,
+    "warning": "Phase 3 IPC-like values and climate observations are synthetic prototype data; Phase 4 probabilities are model outputs and are not SPI forecasts or real-world validated forecasts."
+  }
+}
