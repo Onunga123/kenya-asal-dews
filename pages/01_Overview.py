@@ -1,8 +1,9 @@
-﻿import streamlit as st
+import streamlit as st
 
-st.set_page_config(page_title="Overview", page_icon="📊", layout="wide")
+from src.phase6.ui import data_status, disclosure, get_data, page, render_overview
 
-st.title("Overview")
-st.caption("Kenya ASAL Drought Early Warning and Decision Support System")
-
-st.info("This page is under development.")
+page("Overview", "National drought-risk position and forward signals across the six target ASAL counties")
+data = get_data()
+data_status(data)
+disclosure()
+render_overview(data)

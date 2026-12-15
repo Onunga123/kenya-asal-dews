@@ -1,23 +1,29 @@
-﻿import streamlit as st
+﻿"""Streamlit entry point with explicit policymaker navigation."""
+import streamlit as st
+
 
 st.set_page_config(
-    page_title="Kenya ASAL Drought Early Warning System",
-    page_icon="🌦️",
+    page_title="Kenya ASAL DEWS",
+    page_icon="🌍",
     layout="wide",
+    initial_sidebar_state="expanded",
 )
 
-st.title("Kenya ASAL Drought Early Warning System")
-st.caption("AI-Assisted Drought Early Warning and Decision Support System")
-
-st.info(
-    "The application is under development. "
-    "Data ingestion, drought indicators, forecasting, and risk assessment "
-    "will be introduced in subsequent development phases."
+pages = st.navigation(
+    {
+        "Decision dashboard": [
+            st.Page("pages/01_Overview.py", title="Overview", icon="🌍", default=True),
+            st.Page("pages/02_County.py", title="County Monitor", icon="📍"),
+            st.Page("pages/03_Forecast.py", title="Forecasts", icon="📈"),
+            st.Page("pages/08_Map.py", title="Risk Map", icon="🗺️"),
+            st.Page("pages/05_FoodSecurity.py", title="Food Security", icon="🌾"),
+            st.Page("pages/09_Alerts.py", title="Decision Support", icon="✅"),
+        ],
+        "Reference": [
+            st.Page("pages/06_Data.py", title="Downloads & Data", icon="⬇️"),
+            st.Page("pages/07_About.py", title="About & Data Sources", icon="ℹ️"),
+        ],
+    },
+    position="sidebar",
 )
-
-st.warning("SYNTHETIC NDMA DEMONSTRATION DATA — ILLUSTRATIVE ONLY. NOT OFFICIAL NDMA BULLETINS OR OBSERVATIONS.")
-
-st.markdown("### Geographic coverage")
-st.write(
-    "Turkana · Marsabit · Wajir · Mandera · Garissa · Isiolo"
-)
+pages.run()

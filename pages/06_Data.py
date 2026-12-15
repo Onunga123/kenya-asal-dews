@@ -1,39 +1,20 @@
 import streamlit as st
-import pandas as pd
 
-from src.ingestion import synthetic_ndma
+from src.phase6.data import county_filter, manifest_inventory
+from src.phase6.ui import data_status, disclosure, download_pair, get_data, page, sidebar_filters
 
-st.set_page_config(
-    page_title="Data Overview | Kenya ASAL DEWS",
-    page_icon="\U0001f30d",
-    layout="wide",
-)
-
-st.title("Data Overview")
-st.caption("Climate, rainfall, and drought-monitoring data")
-
-st.warning("SYNTHETIC RAINFALL DATA \u2014 FOR PROTOTYPE DEMONSTRATION ONLY. NOT OFFICIAL CHIRPS OBSERVATIONS.")
-st.error(synthetic_ndma.WARNING)
-
-st.subheader("NDMA demonstration pathway")
-st.caption("This isolated dataset is not an official NDMA archive or observation table.")
-try:
-    ndma_frame = pd.read_parquet(synthetic_ndma.OUTPUT_PATH)
-except (FileNotFoundError, OSError):
-    ndma_frame = pd.DataFrame()
-
-if ndma_frame.empty:
-    st.info("Synthetic NDMA demonstration output is not materialized yet. Run scripts/run_pipeline.ps1.")
-else:
-    st.write(f"{len(ndma_frame):,} synthetic county-month records; source status is SYNTHETIC for every row.")
-    county = st.selectbox("County", sorted(ndma_frame["county_name"].unique()))
-    county_frame = ndma_frame[ndma_frame["county_name"] == county].copy()
-    st.dataframe(county_frame, use_container_width=True, hide_index=True)
-    st.download_button(
-        "Download synthetic NDMA demonstration CSV",
-        synthetic_ndma.export_csv(county_frame),
-        file_name=f"synthetic_ndma_{county.lower()}_2024_2026.csv",
-        mime="text/csv",
-        help=synthetic_ndma.WARNING,
-    )
-    st.caption(synthetic_ndma.WARNING)
+page("Downloads & Data", "Validated artifact lineage, provenance and downloadable Phase 3–5 outputs")
+data = get_data()
+county_id, _ = sidebar_filters(data)
+data_status(data)
+disclosure()
+st.subheader("Validated artifact lineage")
+st.dataframe(manifest_inventory(), use_container_width=True, hide_index=True)
+st.caption("Manifest status is validated before display. Synthetic provenance is explicit; it does not represent official observations or independently validated operational forecasts.")
+st.subheader("Artifact inventory")
+st.dataframe({"artifact": list(data), "rows": [len(frame) for frame in data.values()], "columns": [len(frame.columns) for frame in data.values()]}, use_container_width=True, hide_index=True)
+for name in ["indices", "features", "forecasts", "historical_dri", "forward_dri"]:
+    st.subheader(name.replace("_", " ").title())
+    frame = county_filter(data[name], county_id)
+    st.dataframe(frame.head(100), use_container_width=True, hide_index=True)
+    download_pair(name, frame, f"dews_{name}")
