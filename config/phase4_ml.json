@@ -1,0 +1,48 @@
+{
+  "config_name": "phase4_ml",
+  "config_version": "1.0.0",
+  "dataset_root": "data/processed/phase3/synthetic_v1",
+  "feature_file": "features.parquet",
+  "manifest_file": "manifest.json",
+  "output_root": "data/processed/phase4",
+  "random_seed": 20261214,
+  "target": "target_drought_next_month",
+  "target_date": "target_date",
+  "positive_class": 1,
+  "prediction_contract": "information available through month t predicts drought status in month t+1",
+  "splits": {
+    "train_end": "2015-12-01",
+    "validation_start": "2016-01-01",
+    "validation_end": "2020-12-01",
+    "test_start": "2021-01-01",
+    "test_end": "2026-11-01",
+    "inference_reference_date": "2026-12-01"
+  },
+  "missingness": {
+    "strategy": "median_imputation_fit_on_training_only",
+    "max_feature_missing_fraction": 0.20
+  },
+  "predictor_policy": {
+    "version": "phase4-predictors-1.0.0",
+    "columns": [
+      "rainfall_anomaly_lag1", "rainfall_anomaly_lag2", "rainfall_anomaly_lag3", "rainfall_anomaly_lag6", "rainfall_anomaly_lag12",
+      "temperature_c_lag1", "temperature_c_lag2", "temperature_c_lag3", "temperature_c_lag6", "temperature_c_lag12",
+      "water_availability_index_lag1", "water_availability_index_lag2", "water_availability_index_lag3", "water_availability_index_lag6", "water_availability_index_lag12",
+      "latent_drought_severity_lag1", "latent_drought_severity_lag2", "latent_drought_severity_lag3", "latent_drought_severity_lag6", "latent_drought_severity_lag12",
+      "drought_persistence_lag1", "drought_persistence_lag2", "drought_persistence_lag3", "drought_persistence_lag6", "drought_persistence_lag12",
+      "spi_1m_lag1", "spi_1m_lag2", "spi_1m_lag3", "spi_1m_lag6", "spi_1m_lag12",
+      "spi_3m_lag1", "spi_3m_lag2", "spi_3m_lag3", "spi_3m_lag6", "spi_3m_lag12",
+      "spi_6m_lag1", "spi_6m_lag2", "spi_6m_lag3", "spi_6m_lag6", "spi_6m_lag12",
+      "severity_roll1m", "severity_roll3m", "severity_roll6m", "severity_roll12m",
+      "rainfall_anomaly_roll1m", "rainfall_anomaly_roll3m", "rainfall_anomaly_roll6m", "rainfall_anomaly_roll12m",
+      "month_sin", "month_cos", "season_long_rains", "season_short_rains"
+    ],
+    "excluded_categories": ["target", "target_date", "contemporaneous_outcome", "monitoring_or_ipc", "provenance", "identifier"]
+  },
+  "models": {
+    "logistic_regression": {"C": 1.0, "max_iter": 2000, "class_weight": "balanced"},
+    "random_forest": {"n_estimators": 300, "max_depth": 8, "min_samples_leaf": 4, "class_weight": "balanced", "n_jobs": 1},
+    "hist_gradient_boosting": {"max_iter": 150, "max_leaf_nodes": 15, "learning_rate": 0.05, "l2_regularization": 1.0}
+  },
+  "selection": {"metric": "average_precision", "threshold_metric": "f1", "threshold_grid_start": 0.20, "threshold_grid_stop": 0.81, "threshold_grid_step": 0.05}
+}
