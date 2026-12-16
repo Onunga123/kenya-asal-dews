@@ -1,0 +1,165 @@
+{
+  "classification": {
+    "labels": [
+      "Very Low",
+      "Low",
+      "Moderate",
+      "High",
+      "Very High"
+    ],
+    "method": "fixed_interpretable_0_100_thresholds",
+    "thresholds": {
+      "high_max": 80.0,
+      "low_max": 40.0,
+      "moderate_max": 60.0,
+      "very_low_max": 20.0
+    }
+  },
+  "config_hash": "6e01407f2a7f875a4d86d9acce9eb2a73059f9645b2c1c6139b109b443abce0a",
+  "created_at_utc": "2026-12-15T07:22:12+00:00",
+  "limitations": "Phase 3 IPC-like values and climate observations are synthetic prototype data; Phase 4 probabilities are model outputs and are not SPI forecasts or real-world validated forecasts.",
+  "manifest_version": "1.0.0",
+  "outputs": {
+    "county_summary": {
+      "path": "data/processed/phase5_dri/summaries/historical_county_summary.parquet",
+      "rows": 6,
+      "sha256": "93acec0a35ff80523d8c1a8a53fd08e3eb3fe17f48744b28515be066c5483a8b"
+    },
+    "forecast_summary": {
+      "path": "data/processed/phase5_dri/summaries/forecast_summary.parquet",
+      "rows": 18,
+      "sha256": "9063251609bdb1c67f62258f2d8cb2d84f9d0e7fc56137cf59382e526c4ed202"
+    },
+    "h1": {
+      "path": "data/processed/phase5_dri/forecasts/h1_dri.parquet",
+      "rows": 6,
+      "sha256": "aaaafe62d4c7e953253a43c3ee5c9c705f961bb376d0465d188b2986f901ee25"
+    },
+    "h2": {
+      "path": "data/processed/phase5_dri/forecasts/h2_dri.parquet",
+      "rows": 6,
+      "sha256": "ef9508be44cb90085481dcbf41c200b404bbd46de06e94da6dfbab3ae06d1753"
+    },
+    "h3": {
+      "path": "data/processed/phase5_dri/forecasts/h3_dri.parquet",
+      "rows": 6,
+      "sha256": "391013e6e665e7bd7b6b7838cf8136fe3debcdfd7c7ab5b4aaeb6e27c9e9cfeb"
+    },
+    "historical_components": {
+      "path": "data/processed/phase5_dri/historical/historical_components.parquet",
+      "rows": 3312,
+      "sha256": "bcb4b0bc7ce48f8f56f7a9b0fc93fbbd1a1ded3c8b950a23ba8c6852a54ca162"
+    },
+    "historical_dri": {
+      "path": "data/processed/phase5_dri/historical/historical_dri.parquet",
+      "rows": 3312,
+      "sha256": "c0e3df1c6411aee88899e2739817a0a058c16f581dac76935489cd210817ea8c"
+    },
+    "latest_all_horizons": {
+      "path": "data/processed/phase5_dri/forecasts/latest_all_horizons_dri.parquet",
+      "rows": 18,
+      "sha256": "68c4957b9869530a3eb47774f34e7b322f9a47ec3df1ca02f66997363f19ee32"
+    },
+    "monthly_summary": {
+      "path": "data/processed/phase5_dri/summaries/historical_monthly_summary.parquet",
+      "rows": 552,
+      "sha256": "3711e976775df5cf9f8691e93e7330d68d3632505d048e66afb684897f4af9c0"
+    }
+  },
+  "phase4_lineage": [
+    {
+      "artifact_role": "development_refit",
+      "horizon_months": 1,
+      "model_artifact_sha256": "9789c5ecf01a2cda5405fefc8395c86b8c9cfea203fd70278af5a331d5f6449e",
+      "model_id": "phase4-multihorizon-h1-logistic_regression-1.0.0-development-refit",
+      "prediction_sha256": "9d2078dd90a5ac2062a048759f49a7b6eb3ce3630d9a60ec0373013caeba296c",
+      "threshold": 0.25,
+      "training_cutoff": "2020-12-01"
+    },
+    {
+      "artifact_role": "development_refit",
+      "horizon_months": 2,
+      "model_artifact_sha256": "5962ba862664f70ff443a9eec0aa508cef4de8e2064186f2a2c94f783697efb7",
+      "model_id": "phase4-multihorizon-h2-logistic_regression-1.0.0-development-refit",
+      "prediction_sha256": "9d2078dd90a5ac2062a048759f49a7b6eb3ce3630d9a60ec0373013caeba296c",
+      "threshold": 0.2,
+      "training_cutoff": "2020-12-01"
+    },
+    {
+      "artifact_role": "development_refit",
+      "horizon_months": 3,
+      "model_artifact_sha256": "5b12b31418165c845e145b23101f369a24567562adcff9844dcdff8ee1018bf6",
+      "model_id": "phase4-multihorizon-h3-hist_gradient_boosting-1.0.0-development-refit",
+      "prediction_sha256": "9d2078dd90a5ac2062a048759f49a7b6eb3ce3630d9a60ec0373013caeba296c",
+      "threshold": 0.3,
+      "training_cutoff": "2020-12-01"
+    }
+  ],
+  "phase5_version": "1.0.0",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+  "quality_report": {
+    "county_counts": {
+      "KE-07": 552,
+      "KE-09": 552,
+      "KE-24": 552,
+      "KE-25": 552,
+      "KE-43": 552,
+      "KE-46": 552
+    },
+    "forecast_counts": {
+      "1": 6,
+      "2": 6,
+      "3": 6
+    },
+    "historical_missingness": {
+      "dri": 12,
+      "food_security_score": 0,
+      "hazard_score": 12,
+      "vulnerability_score": 0
+    },
+    "validation": {
+      "checks": {
+        "forecast_horizons": true,
+        "forecast_six_each_horizon": true,
+        "forecast_target_alignment": true,
+        "forecast_unique_keys": true,
+        "historical_six_counties": true,
+        "historical_unique_keys": true,
+        "scores_in_range": true
+      },
+      "forecast_rows": 18,
+      "historical_missing_dri": 12,
+      "historical_rows": 3312,
+      "status": "PASS"
+    }
+  },
+  "source": {
+    "phase3_input_sha256": "9c3377482e0d6c00a5e4d35cebf11d3851df97ed8e5c2f95bb7995bfbadfec53",
+    "phase3_manifest_sha256": "8d8ade3d2356b74dbb6893b544beb06acb66af8491e3ff718250d94809c5c721",
+    "phase4_manifest_sha256": "b5a99ec52df8b996f2ee0b2e369e8142b4ae6f702d2bc6275c81445e8f3bcb92",
+    "phase4_prediction_sha256": "9d2078dd90a5ac2062a048759f49a7b6eb3ce3630d9a60ec0373013caeba296c"
+  },
+  "source_classification": "SYNTHETIC",
+  "synthetic_provenance": true,
+  "validation": {
+    "checks": {
+      "forecast_horizons": true,
+      "forecast_six_each_horizon": true,
+      "forecast_target_alignment": true,
+      "forecast_unique_keys": true,
+      "historical_six_counties": true,
+      "historical_unique_keys": true,
+      "scores_in_range": true
+    },
+    "forecast_rows": 18,
+    "historical_missing_dri": 12,
+    "historical_rows": 3312,
+    "status": "PASS"
+  },
+  "weights": {
+    "food_security": 0.3,
+    "hazard": 0.45,
+    "vulnerability": 0.25
+  }
+}

@@ -1,0 +1,166 @@
+{
+  "config_hash": "f99c65afef9845f828d7b76f440b93341069cc671935dce6369744ce9397ed8e",
+  "created_at_utc": "2026-12-15T06:19:57.824133+00:00",
+  "extension_version": "1.0.0",
+  "horizons": [
+    {
+      "historical_oos_rows": 426,
+      "horizon_months": 1,
+      "selected_model": "logistic_regression",
+      "terminal_unlabelled_rows": 6,
+      "test_rows": 426,
+      "threshold": 0.25,
+      "train_rows": 2520,
+      "validation_rows": 360
+    },
+    {
+      "historical_oos_rows": 420,
+      "horizon_months": 2,
+      "selected_model": "logistic_regression",
+      "terminal_unlabelled_rows": 12,
+      "test_rows": 420,
+      "threshold": 0.2,
+      "train_rows": 2520,
+      "validation_rows": 360
+    },
+    {
+      "historical_oos_rows": 414,
+      "horizon_months": 3,
+      "selected_model": "hist_gradient_boosting",
+      "terminal_unlabelled_rows": 18,
+      "test_rows": 414,
+      "threshold": 0.3,
+      "train_rows": 2520,
+      "validation_rows": 360
+    }
+  ],
+  "lineage": [
+    {
+      "horizon_months": 1,
+      "model_artifact_sha256": "ddb23ae32ac41794e72f1c501b1b9fc05b15f31c60617a8a9816aecb47b19f29",
+      "model_role": "historical_selected",
+      "output": "historical_oos",
+      "output_sha256": "e780144cac03b547460ba4e536cad063f473764b49c330477bea1a219201d339",
+      "threshold": 0.25,
+      "training_cutoff": "2015-12-01"
+    },
+    {
+      "horizon_months": 1,
+      "model_artifact_sha256": "9789c5ecf01a2cda5405fefc8395c86b8c9cfea203fd70278af5a331d5f6449e",
+      "model_role": "development_refit",
+      "output": "latest",
+      "output_sha256": "9d2078dd90a5ac2062a048759f49a7b6eb3ce3630d9a60ec0373013caeba296c",
+      "threshold": 0.25,
+      "training_cutoff": "2020-12-01"
+    },
+    {
+      "horizon_months": 2,
+      "model_artifact_sha256": "ea51ade4be308bb9f685ef3f6c5602441083fa07d5c9c7f29f5481616aba2690",
+      "model_role": "historical_selected",
+      "output": "historical_oos",
+      "output_sha256": "e780144cac03b547460ba4e536cad063f473764b49c330477bea1a219201d339",
+      "threshold": 0.2,
+      "training_cutoff": "2015-12-01"
+    },
+    {
+      "horizon_months": 2,
+      "model_artifact_sha256": "5962ba862664f70ff443a9eec0aa508cef4de8e2064186f2a2c94f783697efb7",
+      "model_role": "development_refit",
+      "output": "latest",
+      "output_sha256": "9d2078dd90a5ac2062a048759f49a7b6eb3ce3630d9a60ec0373013caeba296c",
+      "threshold": 0.2,
+      "training_cutoff": "2020-12-01"
+    },
+    {
+      "horizon_months": 3,
+      "model_artifact_sha256": "a41f32ed38d550573c1361c86381652c2917da118b8c52c6430900890b6aa69f",
+      "model_role": "historical_selected",
+      "output": "historical_oos",
+      "output_sha256": "e780144cac03b547460ba4e536cad063f473764b49c330477bea1a219201d339",
+      "threshold": 0.3,
+      "training_cutoff": "2015-12-01"
+    },
+    {
+      "horizon_months": 3,
+      "model_artifact_sha256": "5b12b31418165c845e145b23101f369a24567562adcff9844dcdff8ee1018bf6",
+      "model_role": "development_refit",
+      "output": "latest",
+      "output_sha256": "9d2078dd90a5ac2062a048759f49a7b6eb3ce3630d9a60ec0373013caeba296c",
+      "threshold": 0.3,
+      "training_cutoff": "2020-12-01"
+    }
+  ],
+  "manifest_version": "1.1.0",
+  "models": {
+    "1": {
+      "development_refit": {
+        "model_id": "phase4-multihorizon-h1-logistic_regression-1.0.0-development-refit",
+        "path": "models/horizon_1_final_model.joblib",
+        "sha256": "9789c5ecf01a2cda5405fefc8395c86b8c9cfea203fd70278af5a331d5f6449e",
+        "training_cutoff": "2020-12-01"
+      },
+      "historical_selected": {
+        "model_id": "phase4-multihorizon-h1-logistic_regression-1.0.0-historical",
+        "path": "models/horizon_1_model.joblib",
+        "sha256": "ddb23ae32ac41794e72f1c501b1b9fc05b15f31c60617a8a9816aecb47b19f29",
+        "training_cutoff": "2015-12-01"
+      }
+    },
+    "2": {
+      "development_refit": {
+        "model_id": "phase4-multihorizon-h2-logistic_regression-1.0.0-development-refit",
+        "path": "models/horizon_2_final_model.joblib",
+        "sha256": "5962ba862664f70ff443a9eec0aa508cef4de8e2064186f2a2c94f783697efb7",
+        "training_cutoff": "2020-12-01"
+      },
+      "historical_selected": {
+        "model_id": "phase4-multihorizon-h2-logistic_regression-1.0.0-historical",
+        "path": "models/horizon_2_model.joblib",
+        "sha256": "ea51ade4be308bb9f685ef3f6c5602441083fa07d5c9c7f29f5481616aba2690",
+        "training_cutoff": "2015-12-01"
+      }
+    },
+    "3": {
+      "development_refit": {
+        "model_id": "phase4-multihorizon-h3-hist_gradient_boosting-1.0.0-development-refit",
+        "path": "models/horizon_3_final_model.joblib",
+        "sha256": "5b12b31418165c845e145b23101f369a24567562adcff9844dcdff8ee1018bf6",
+        "training_cutoff": "2020-12-01"
+      },
+      "historical_selected": {
+        "model_id": "phase4-multihorizon-h3-hist_gradient_boosting-1.0.0-historical",
+        "path": "models/horizon_3_model.joblib",
+        "sha256": "a41f32ed38d550573c1361c86381652c2917da118b8c52c6430900890b6aa69f",
+        "training_cutoff": "2015-12-01"
+      }
+    }
+  },
+  "outputs": {
+    "historical_oos": {
+      "path": "predictions/historical_oos.parquet",
+      "rows": 1260,
+      "sha256": "e780144cac03b547460ba4e536cad063f473764b49c330477bea1a219201d339"
+    },
+    "latest": {
+      "path": "predictions/latest_all_horizons.parquet",
+      "rows": 18,
+      "sha256": "9d2078dd90a5ac2062a048759f49a7b6eb3ce3630d9a60ec0373013caeba296c"
+    },
+    "metrics": {
+      "path": "reports/metrics.json",
+      "rows": 30,
+      "sha256": "9b0f6da5ac456fd51773405b30768ab1c224c4fa5ae75fd0e15e1e133908d5d6"
+    }
+  },
+  "phase3_feature_sha256": "165be1244c7c18d93beca6d14c62b5d5d8cf82a660f4846f5f982ed3a9741aaf",
+  "phase3_manifest_sha256": "8d8ade3d2356b74dbb6893b544beb06acb66af8491e3ff718250d94809c5c721",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+  "row_counts": {
+    "historical_oos": 1260,
+    "latest": 18
+  },
+  "source_classification": "SYNTHETIC",
+  "synthetic_provenance": true,
+  "warning": "Metrics and predictions are synthetic-data demonstrations, not official observations or independently validated real-world forecasts."
+}

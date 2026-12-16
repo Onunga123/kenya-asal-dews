@@ -1,0 +1,81 @@
+{
+  "analysis_config_hash": "59a14b94a1705a7eb51661aac99ed30b0161b6bd2b116f1d9ad8ff4b33c23084",
+  "analysis_version": "phase3-analysis-1.1.0",
+  "calibration_period": "1981-01 through 2020-12",
+  "dataset_id": "kenya_asal_phase3_synthetic",
+  "files": {
+    "county_summary": {
+      "path": "data/processed/phase3/synthetic_v1/county_summary.parquet",
+      "rows": 6,
+      "sha256": "0bd9a6762679e075abaad1df283efb7b9871e4a90e5b0035bfce17da685aa580"
+    },
+    "episodes": {
+      "path": "data/processed/phase3/synthetic_v1/episodes.parquet",
+      "rows": 18,
+      "sha256": "19975f86dced3e1649cda0d43d9ce8ebd68ec34a25f7ecde017da2771da0539b"
+    },
+    "features": {
+      "path": "data/processed/phase3/synthetic_v1/features.parquet",
+      "rows": 3312,
+      "sha256": "165be1244c7c18d93beca6d14c62b5d5d8cf82a660f4846f5f982ed3a9741aaf"
+    },
+    "indices": {
+      "path": "data/processed/phase3/synthetic_v1/indices.parquet",
+      "rows": 3312,
+      "sha256": "9c3377482e0d6c00a5e4d35cebf11d3851df97ed8e5c2f95bb7995bfbadfec53"
+    },
+    "monthly_summary": {
+      "path": "data/processed/phase3/synthetic_v1/monthly_summary.parquet",
+      "rows": 12,
+      "sha256": "40c4a205e4356d1baa73a1c101c500803b33e76921ba05853a46af7ef4002aa2"
+    },
+    "national_summary": {
+      "path": "data/processed/phase3/synthetic_v1/national_summary.parquet",
+      "rows": 46,
+      "sha256": "96340d5570b36f42771c42c77f9c10b77151d48ba08cc2a6c1b8cc0f04e0620c"
+    },
+    "panel": {
+      "path": "data/processed/phase3/synthetic_v1/panel.parquet",
+      "rows": 3312,
+      "sha256": "e967e0ab2f9865866ef408e41ad45948f32186b692da500446e0d74950afff5b"
+    },
+    "quality_summary": {
+      "path": "data/processed/phase3/synthetic_v1/quality_summary.parquet",
+      "rows": 3,
+      "sha256": "94f3ac63711b0f6874a14fc0b454db6b07b87e8bcbcdbfa91efe9cb58db584e0"
+    }
+  },
+  "generator_version": "phase3-synthetic-generator-1.1.0",
+  "limitations": [
+    "Synthetic observations are not official historical records.",
+    "Synthetic model performance must not be interpreted as real-world forecast accuracy."
+  ],
+  "manifest_version": "1.1.0",
+  "seed": 20261214,
+  "source_classification": "SYNTHETIC",
+  "synthetic_config_hash": "c20367c4f1ff55b68f4b5236f651f74e01bf6910b0c83b80be08c46fc7431323",
+  "validation": {
+    "checks": {
+      "date_range": true,
+      "drought_presence": true,
+      "episodes_have_transitions": true,
+      "finite_rainfall": true,
+      "months_per_county": true,
+      "rows": true,
+      "six_counties": true,
+      "source_is_synthetic": true,
+      "target_alignment": true,
+      "unique_keys": true
+    },
+    "county_rows": {
+      "KE-07": 552,
+      "KE-09": 552,
+      "KE-24": 552,
+      "KE-25": 552,
+      "KE-43": 552,
+      "KE-46": 552
+    },
+    "missing_values": {},
+    "status": "PASS"
+  }
+}
