@@ -6,6 +6,8 @@ labels and visualises validated records for policymaker-facing pages.
 """
 from __future__ import annotations
 
+from html import escape
+
 import streamlit as st
 import plotly.express as px
 import plotly.graph_objects as go
@@ -14,7 +16,7 @@ import pandas as pd
 from .data import (COUNTIES, COUNTY_NAMES, COUNTY_ORDER, ARTIFACTS, boundary_geojson,
                    csv_bytes, excel_bytes, forecast_period_label, forecast_periods,
                    forecast_lead_label, load_data, latest_by_county)
-from .rules import alerts, advisories
+from .rules import ELEVATED, alerts, advisories
 
 RISK_COLORS = {
     "Very Low": "#2e7d32", "Low": "#66a61e", "Moderate": "#d9a441",
@@ -67,11 +69,11 @@ def get_data():
         st.stop()
 
 
-def page(title: str, subtitle: str = "") -> None:
+def page(title: str, subtitle: str = "", tagline: str = "MONITOR • UNDERSTAND • ACT") -> None:
     st.set_page_config(page_title=f"{title} | Kenya ASAL DEWS", page_icon="🌍", layout="wide")
     st.markdown(f"""<style>
     :root {{ --dews-navy: {NAVY}; --dews-teal: {TEAL}; --dews-muted: {MUTED}; }}
-    .block-container {{max-width: 1450px; padding-top: 1.2rem; padding-bottom: 3rem;}}
+    .block-container {{max-width: 1450px; padding-top: 1.1rem; padding-bottom: 3rem;}}
     [data-testid="stSidebar"] {{background: var(--dews-navy); border-right: 0;}}
     [data-testid="stSidebar"] * {{color: #f4f8fb;}}
     [data-testid="stSidebar"] [data-baseweb="select"] * {{color: #102a43;}}
@@ -88,12 +90,36 @@ def page(title: str, subtitle: str = "") -> None:
     .dews-card .value {{font-size: 1.55rem; font-weight: 700; color: var(--dews-navy);}}
     .dews-card .detail {{color: var(--dews-muted); font-size: .83rem; margin-top: .3rem;}}
     .dews-muted {{color: var(--dews-muted); font-size: .88rem;}}
+    .dews-table-wrap {{width: 100%; max-width: 100%; border: 1px solid #e1e8ed; border-radius: 10px; background: #fff;}}
+    .dews-table {{width: 100%; max-width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .82rem; color: #243b53;}}
+    .dews-table th {{background: #f3f7f9; color: var(--dews-navy); font-weight: 700; text-align: left; line-height: 1.25;}}
+    .dews-table th, .dews-table td {{padding: .62rem .68rem; border-bottom: 1px solid #e8eef1; vertical-align: top; overflow-wrap: anywhere; word-break: break-word; white-space: normal;}}
+    .dews-table tr:last-child td {{border-bottom: 0;}}
+    .dews-table .numeric {{text-align: right; font-variant-numeric: tabular-nums;}}
+    .dews-risk-legend {{display: flex; flex-wrap: wrap; gap: .45rem .9rem; margin: -.4rem 0 .8rem; color: var(--dews-muted); font-size: .78rem;}}
+    .dews-risk-legend span {{display: inline-flex; align-items: center; gap: .3rem;}}
+    .dews-risk-legend i {{width: .65rem; height: .65rem; border-radius: 50%; display: inline-block;}}
+    .dews-advisory {{border-left: 3px solid var(--dews-teal); padding-left: .8rem; margin: .15rem 0 .85rem;}}
+    .dews-advisory.priority {{border-left-color: #b71c1c;}}
+    .dews-advisory h4 {{margin: 0; color: var(--dews-navy); font-size: .98rem;}}
+    .dews-advisory p {{margin: .2rem 0 0; color: var(--dews-muted); font-size: .86rem;}}
+    @media (max-width: 760px) {{
+        .block-container {{padding-left: .8rem; padding-right: .8rem;}}
+        .dews-table-wrap {{border: 0; background: transparent; overflow: visible;}}
+        .dews-table, .dews-table thead, .dews-table tbody, .dews-table tr, .dews-table td {{display: block; width: 100%;}}
+        .dews-table thead {{position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);}}
+        .dews-table tr {{margin-bottom: .7rem; border: 1px solid #e1e8ed; border-radius: 10px; background: #fff;}}
+        .dews-table td {{display: grid; grid-template-columns: minmax(7.5rem, 42%) 1fr; gap: .6rem; padding: .48rem .65rem; border-bottom: 1px solid #eef2f4;}}
+        .dews-table td:last-child {{border-bottom: 0;}}
+        .dews-table td::before {{content: attr(data-label); color: var(--dews-muted); font-weight: 700;}}
+        .dews-table .numeric {{text-align: left;}}
+    }}
     </style>""", unsafe_allow_html=True)
     st.markdown('<div class="dews-kicker">Kenya ASAL drought early warning system</div>', unsafe_allow_html=True)
     st.title(title)
     if subtitle:
         st.caption(subtitle)
-    st.caption("Monitor • Understand • Act")
+    st.caption(tagline)
 
 def disclosure() -> None:
     """Retained as a compatibility no-op; limitations are handled separately."""
@@ -104,6 +130,46 @@ def metric_row(values: list[tuple[str, object, str | None]]) -> None:
     for col, (label, value, help_text) in zip(cols, values):
         col.metric(label, value, help=help_text)
 
+
+def _display_value(value) -> str:
+    if pd.isna(value):
+        return "—"
+    if isinstance(value, pd.Timestamp):
+        return value.strftime("%d %b %Y")
+    if isinstance(value, bool):
+        return "Yes" if value else "No"
+    return escape(str(value))
+
+
+def responsive_table(frame, *, numeric_columns: set[str] | None = None) -> None:
+    """Render a readable table that wraps on desktop and becomes row cards on mobile.
+
+    Streamlit's dataframe grid is useful for exploration but its minimum column
+    widths create horizontal scrolling for long advisory text and phase output
+    records.  This presentation-only renderer keeps the full supplied view,
+    wraps unbroken values, and switches to labelled records at narrow widths.
+    Downloads continue to use the original dataframes.
+    """
+    if isinstance(frame, dict):
+        frame = pd.DataFrame(frame)
+    view = frame.copy()
+    numeric_columns = numeric_columns or set()
+    headers = [str(column) for column in view.columns]
+    header_html = "".join(f"<th>{escape(header)}</th>" for header in headers)
+    rows = []
+    for _, row in view.iterrows():
+        cells = []
+        for column, value in zip(headers, row):
+            css_class = " class=\"numeric\"" if column in numeric_columns else ""
+            cells.append(f'<td data-label="{escape(column)}"{css_class}>{_display_value(value)}</td>')
+        rows.append(f"<tr>{''.join(cells)}</tr>")
+    body = "".join(rows) or '<tr><td colspan="100%">No records available.</td></tr>'
+    st.markdown(
+        f'<div class="dews-table-wrap"><table class="dews-table"><thead><tr>{header_html}</tr></thead>'
+        f'<tbody>{body}</tbody></table></div>',
+        unsafe_allow_html=True,
+    )
+
 def risk_table(frame, value_columns=None):
     value_columns = value_columns or ["county_name", "dri_risk_category", "dri"]
     view = frame[value_columns].copy()
@@ -113,12 +179,21 @@ def risk_table(frame, value_columns=None):
         "county_name": "County", "dri_risk_category": "Overall drought risk",
         "dri": "Overall risk score", "component_availability": "Data availability",
     })
-    st.dataframe(view, use_container_width=True, hide_index=True)
+    responsive_table(view, numeric_columns={"Overall risk score"})
+
+
+def risk_legend() -> None:
+    items = "".join(
+        f'<span><i style="background:{color}"></i>{escape(label)}</span>'
+        for label, color in RISK_COLORS.items() if label != "Unavailable"
+    )
+    st.markdown(f'<div class="dews-risk-legend">{items}</div>', unsafe_allow_html=True)
 
 def risk_figure(frame, category_column="dri_risk_category", value_column="dri", title="Risk by county"):
     chart = frame.copy()
     chart[value_column] = chart[value_column].round(2)
-    fig = px.bar(chart, x="county_name", y=value_column, color=category_column,
+    fig = px.bar(chart, x=value_column, y="county_name", color=category_column,
+                 orientation="h", category_orders={"county_name": COUNTY_NAMES},
                  color_discrete_map=RISK_COLORS, title=title,
                  labels={value_column: "Overall drought risk score", "county_name": "County", category_column: "Risk class"})
     fig.update_layout(
@@ -176,24 +251,27 @@ def map_figure(boundaries, values, value_column, title, legend_title):
     display_values = forecast_periods(values) if "horizon_months" in values.columns else values.copy()
     optional_columns = [column for column in ("dri_risk_category", "forecast_period", "target_month") if column in display_values.columns]
     chart = display_values[["county_id", "county_name", value_column] + optional_columns].copy()
+    map_color = "dri_risk_category" if "dri_risk_category" in chart.columns else value_column
     # Plotly 6 renamed the Mapbox helper to ``choropleth_map``.  Keep the
     # Mapbox fallback for older environments without changing the visual
     # contract of the application.
     map_function = getattr(px, "choropleth_map", None) or px.choropleth_mapbox
     map_options = {
         "geojson": geo, "locations": "county_id",
-        "featureidkey": "properties.county_id", "color": value_column,
+        "featureidkey": "properties.county_id", "color": map_color,
         "hover_name": "county_name",
-        "hover_data": {value_column: ":.2f", **{column: True for column in optional_columns}},
+        "hover_data": {value_column: ":.2f", **{column: True for column in optional_columns if column != map_color}},
         "center": {"lat": 1.2, "lon": 38.0}, "zoom": 4.5,
-        "title": title, "labels": {value_column: legend_title},
+        "title": title, "labels": {value_column: legend_title, map_color: "Risk class"},
     }
+    if map_color == "dri_risk_category":
+        map_options["color_discrete_map"] = RISK_COLORS
     if map_function is px.choropleth_map:
         map_options["map_style"] = "carto-positron"
     else:
         map_options["mapbox_style"] = "carto-positron"
     fig = map_function(chart, **map_options)
-    fig.update_layout(margin=dict(l=0, r=0, t=55, b=0), height=520)
+    fig.update_layout(margin=dict(l=0, r=0, t=48, b=0), height=430)
     return fig
 
 def download_pair(label: str, frame, filename: str) -> None:
@@ -251,50 +329,136 @@ def forecast_cards(data, county_id: str | None = None) -> None:
     for col, horizon in zip(cols, (1, 2, 3)):
         probability = forecasts.loc[forecasts.horizon_months == horizon, "predicted_drought_probability"].mean()
         dri = forward.loc[forward.horizon_months == horizon, "dri"].mean()
-        classifications = forward.loc[forward.horizon_months == horizon, "dri_risk_category"].dropna()
-        classification = classifications.iloc[0] if len(classifications) == 1 else "Multiple county risks"
         period = forecast_period_label(issue, horizon)
         with col:
             st.markdown(
                 f'<div class="dews-card"><h3>{period}</h3>'
                 f'<div class="detail">{forecast_lead_label(horizon)}</div>'
-                f'<div class="value">{probability:.0%}</div>'
+                f'<div class="value">{"Unavailable" if pd.isna(probability) else f"{probability:.0%}"}</div>'
                 f'<div class="detail">Likelihood of drought</div>'
-                f'<div class="detail"><strong>{classification}</strong> overall risk'
-                f' • Forward score {"Unavailable" if pd.isna(dri) else f"{dri:.1f}"}</div></div>',
+                f'<div class="detail"><strong>{"Unavailable" if pd.isna(dri) else f"{dri:.1f}"}</strong> / 100 overall risk score</div></div>',
                 unsafe_allow_html=True,
             )
 
+
+def _forecast_summary(data) -> pd.DataFrame:
+    forecasts = data["forecasts"]
+    forward = data["forward_dri"]
+    issue = forecasts["issue_month"].max()
+    rows = []
+    for horizon in (1, 2, 3):
+        probability = forecasts.loc[
+            forecasts["horizon_months"] == horizon, "predicted_drought_probability"
+        ].mean()
+        dri = forward.loc[forward["horizon_months"] == horizon, "dri"].mean()
+        rows.append({
+            "Forecast period": forecast_period_label(issue, horizon),
+            "Likelihood of drought": "Unavailable" if pd.isna(probability) else f"{probability:.0%}",
+            "Overall risk score": "Unavailable" if pd.isna(dri) else f"{dri:.1f} / 100",
+        })
+    return pd.DataFrame(rows)
+
+
+def _advisory_summary(rows: pd.DataFrame, *, limit: int = 4) -> None:
+    """Show concise decision-support records with optional rationale details."""
+    for _, row in rows.head(limit).iterrows():
+        priority = str(row["priority"])
+        css_class = "priority" if priority == "Priority" else ""
+        county = escape(str(row["county_name"]))
+        headline = escape(str(row["advisory"]))
+        with st.expander(f"{county} · {priority} · {row['triggering_period']}"):
+            st.markdown(
+                f'<div class="dews-advisory {css_class}"><h4>{headline}</h4>'
+                f'<p><strong>Signal:</strong> {escape(str(row["triggering_classification"]))} overall risk '
+                f'({"Unavailable" if pd.isna(row["triggering_dri"]) else f"{row["triggering_dri"]:.1f}"} / 100). '
+                f'<strong>Action:</strong> {headline}</p></div>',
+                unsafe_allow_html=True,
+            )
+            st.caption(f"Evidence: {row['rationale']} Forecast issue date: {row['issue_date']:%d %b %Y}.")
+
+
 def render_overview(data) -> None:
-    """Render a concise, decision-oriented national landing page."""
+    """Render the national situation first, then supporting decision context."""
     historical = latest_by_county(data["historical_dri"], "date")
     forward = data["forward_dri"]
     alert_rows = alerts(forward, data["historical_dri"])
     issue, reference = issue_dates(data)
-    st.markdown(f'<div class="dews-summary"><strong>National risk position</strong><br>{status_summary(data)} Review the forward outlook before allocating preparedness support.</div>', unsafe_allow_html=True)
+    current_elevated = int(historical["dri_risk_category"].isin(ELEVATED).sum())
+    forecast_h1 = forward.loc[forward["horizon_months"] == 1]
+    forecast_elevated = int(
+        forecast_h1.loc[forecast_h1["dri_risk_category"].isin(ELEVATED), "county_id"].nunique()
+    )
+    attention_count = int(alert_rows["county_id"].nunique())
+    forecast_period = forecast_period_label(forward["forecast_issue_month"].max(), 1)
+
+    verb = "faces" if current_elevated == 1 else "face"
+    st.markdown(
+        f'<div class="dews-summary"><strong>{current_elevated} of {len(COUNTIES)} counties {verb} elevated drought risk.</strong><br>'
+        "Based on the latest available historical assessment. The outlook for the coming months provides additional information about where conditions may worsen.</div>",
+        unsafe_allow_html=True,
+    )
     metric_row([
-        ("Counties covered", len(COUNTIES), "Configured ASAL counties"),
-        ("Current elevated risk", int(historical.dri_risk_category.isin({"High", "Very High"}).sum()), "Latest overall drought risk"),
-        (forecast_period_label(forward.forecast_issue_month.max(), 1) + " elevated risk", int(forward[forward.horizon_months == 1].dri_risk_category.isin({"High", "Very High"}).sum()), "Forward overall drought risk"),
-        ("Priority / watch signals", len(alert_rows), "Current decision-support signals"),
+        ("ASAL counties monitored", len(COUNTIES), "Configured six-county scope"),
+        ("Currently at elevated risk", current_elevated, "Latest historical DRI classification"),
+        (f"Elevated risk in {forecast_period}", forecast_elevated, "H1 forward DRI classification"),
+        ("Counties requiring attention", attention_count, "Distinct Priority or Watch counties"),
     ])
-    left, right = st.columns([1.05, 1.35])
-    with left:
-        st.subheader("Current county risk")
-        risk_table(historical, ["county_name", "dri_risk_category", "dri", "component_availability"])
-    with right:
-        st.subheader("ASAL risk map")
-        st.plotly_chart(map_figure(get_boundaries(), historical, "dri", "Latest overall drought risk", "Overall drought risk"), use_container_width=True)
+
+    st.divider()
+    st.subheader("Current county situation")
+    map_col, chart_col = st.columns([1.05, 1])
+    with map_col:
+        st.caption("Interactive map · hover for county name and score")
+        st.plotly_chart(
+            map_figure(get_boundaries(), historical, "dri", "Current overall drought risk", "Overall risk score"),
+            use_container_width=True,
+            config={"responsive": True, "displaylogo": False},
+        )
+    with chart_col:
+        st.caption("Current overall drought risk score")
+        risk_legend()
+        st.plotly_chart(
+            risk_figure(historical, title="Risk score by county"),
+            use_container_width=True,
+            config={"responsive": True, "displaylogo": False},
+        )
+
     st.subheader("Rainfall conditions")
+    st.caption("Historical rainfall-condition signals aggregated across the six monitored counties; missing observations remain gaps.")
     st.plotly_chart(rainfall_trend_figure(data), use_container_width=True)
-    st.subheader("National forecast summary")
+
+    st.subheader("National drought outlook")
+    st.caption("Likelihood of drought is the Phase 4 probability; overall risk score is the separate Phase 5 forward DRI.")
     forecast_cards(data)
-    st.plotly_chart(forecast_probability_figure(data["forecasts"]), use_container_width=True)
-    st.caption("Likelihood of drought and overall drought risk are separate measures; neither is a rainfall-condition forecast.")
-    st.subheader("Key signals and advisories")
-    rows = alert_rows if not alert_rows.empty else advisories(forward, data["historical_dri"])
-    st.dataframe(rows[["county_name", "priority", "advisory", "issue_date"]].rename(columns={"county_name": "County", "priority": "Priority", "advisory": "Recommended action", "issue_date": "Forecast updated"}), use_container_width=True, hide_index=True)
-    st.subheader("Recommended actions")
-    st.markdown("Review priority counties first, compare the forecast periods above, and use County Monitor for the underlying rainfall, food-security and vulnerability context.")
+    outlook_col, chart_col = st.columns([1, 1.35])
+    with outlook_col:
+        responsive_table(_forecast_summary(data), numeric_columns={"Likelihood of drought", "Overall risk score"})
+    with chart_col:
+        st.plotly_chart(
+            forecast_probability_figure(data["forecasts"], "Likelihood of drought by target month"),
+            use_container_width=True,
+            config={"responsive": True, "displaylogo": False},
+        )
+
+    st.subheader("Priority signals and advisories")
+    priority_rows = alert_rows.query("priority == 'Priority'") if not alert_rows.empty else alert_rows
+    watch_rows = alert_rows.query("priority == 'Watch'") if not alert_rows.empty else alert_rows
+    if priority_rows.empty:
+        st.caption("No Priority counties are currently identified by the configured decision-support rules.")
+    else:
+        st.markdown("**Priority signals / Counties requiring attention**")
+        _advisory_summary(priority_rows)
+    if watch_rows.empty:
+        st.caption("No Watch counties are currently identified by the configured decision-support rules.")
+    else:
+        st.markdown("**Counties to monitor / Watch**")
+        _advisory_summary(watch_rows)
+    if not alert_rows.empty:
+        if st.button("Open full Decision Support", key="overview_decision_support"):
+            st.switch_page("pages/09_Alerts.py")
+
+    st.subheader("County risk summary")
+    risk_table(historical, ["county_name", "dri_risk_category", "dri"])
+    st.caption("Current county names, classifications and overall risk scores. A dash indicates a missing analytical value; missing values are not treated as zero.")
     download_pair("national summary", historical.merge(forward, on="county_id", suffixes=("_current", "_forecast")), "dews_national_summary")
     st.caption(f"Historical reference: {reference} • Forecast issue date: {issue}")

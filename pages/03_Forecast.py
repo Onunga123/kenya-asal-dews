@@ -9,6 +9,7 @@ from src.phase6.ui import (
     forward_dri_figure,
     get_data,
     page,
+    responsive_table,
     sidebar_filters,
 )
 
@@ -48,10 +49,8 @@ selected_view = forecast_periods(selected).rename(columns={
     "predicted_drought_probability": "Likelihood of drought",
     "predicted_drought": "Drought classification",
 })
-st.dataframe(
+responsive_table(
     selected_view[["County", "Forecast updated", "Forecast period", "Lead time", "Likelihood of drought", "Drought classification"]],
-    use_container_width=True,
-    hide_index=True,
 )
 
 st.subheader("Overall drought risk by forecast period")
@@ -68,10 +67,9 @@ forward_view = forecast_periods(forward_selected).rename(columns={
     "food_security_score": "Food-security conditions",
     "vulnerability_score": "Community vulnerability",
 })
-st.dataframe(
+responsive_table(
     forward_view[["County", "Forecast updated", "Forecast period", "Lead time", "Overall risk score", "Overall drought risk", "Drought conditions", "Food-security conditions", "Community vulnerability"]],
-    use_container_width=True,
-    hide_index=True,
+    numeric_columns={"Overall risk score", "Drought conditions", "Food-security conditions", "Community vulnerability"},
 )
 
 download_pair(

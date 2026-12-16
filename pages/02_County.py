@@ -4,7 +4,8 @@ from src.phase6.data import county_filter, forecast_periods
 from src.phase6.rules import advisories
 from src.phase6.ui import (county_history_figure, data_status, disclosure,
                            download_pair, forecast_cards, forecast_probability_figure,
-                           forward_dri_figure, get_data, page, sidebar_filters)
+                           forward_dri_figure, get_data, page, responsive_table,
+                           sidebar_filters)
 
 page("County Monitor", "Understand current conditions, rainfall trends and the selected county's forecast outlook")
 data = get_data()
@@ -33,16 +34,16 @@ st.caption("Overall drought risk combines drought conditions, food-security cond
 st.plotly_chart(county_history_figure(features, historical), use_container_width=True)
 st.caption("Rainfall conditions over three and six months are shown separately from overall drought risk. Missing observations remain gaps.")
 st.subheader("Current risk components")
-st.dataframe(historical.sort_values("date").tail(1)[["date", "dri", "dri_risk_category", "hazard_score", "food_security_score", "vulnerability_score", "component_availability"]].rename(columns={"date": "Reference month", "dri": "Overall risk score", "dri_risk_category": "Overall drought risk", "hazard_score": "Drought conditions", "food_security_score": "Food-security conditions", "vulnerability_score": "Community vulnerability", "component_availability": "Data availability"}), use_container_width=True, hide_index=True)
+responsive_table(historical.sort_values("date").tail(1)[["date", "dri", "dri_risk_category", "hazard_score", "food_security_score", "vulnerability_score", "component_availability"]].rename(columns={"date": "Reference month", "dri": "Overall risk score", "dri_risk_category": "Overall drought risk", "hazard_score": "Drought conditions", "food_security_score": "Food-security conditions", "vulnerability_score": "Community vulnerability", "component_availability": "Data availability"}), numeric_columns={"Overall risk score", "Drought conditions", "Food-security conditions", "Community vulnerability"})
 st.subheader("Forecast outlook")
 forecast_cards(data, county_id)
 st.plotly_chart(forward_dri_figure(forward), use_container_width=True)
 forward_view = forecast_periods(forward)
 forward_view = forward_view.sort_values("horizon_months")
-st.dataframe(forward_view[["forecast_period", "lead_time", "dri", "dri_risk_category", "hazard_score", "food_security_score", "vulnerability_score", "component_availability"]].rename(columns={"forecast_period": "Forecast period", "lead_time": "Lead time", "dri": "Overall risk score", "dri_risk_category": "Overall drought risk", "hazard_score": "Drought conditions", "food_security_score": "Food-security conditions", "vulnerability_score": "Community vulnerability", "component_availability": "Data availability"}), use_container_width=True, hide_index=True)
+responsive_table(forward_view[["forecast_period", "lead_time", "dri", "dri_risk_category", "hazard_score", "food_security_score", "vulnerability_score", "component_availability"]].rename(columns={"forecast_period": "Forecast period", "lead_time": "Lead time", "dri": "Overall risk score", "dri_risk_category": "Overall drought risk", "hazard_score": "Drought conditions", "food_security_score": "Food-security conditions", "vulnerability_score": "Community vulnerability", "component_availability": "Data availability"}), numeric_columns={"Overall risk score", "Drought conditions", "Food-security conditions", "Community vulnerability"})
 st.subheader("Relevant advisory")
 county_advisory = advisories(forward, historical)
-st.dataframe(county_advisory[["priority", "advisory", "rationale", "triggering_period", "triggering_dri", "issue_date"]].rename(columns={"priority": "Priority", "advisory": "Recommended action", "rationale": "Why this was generated", "triggering_period": "Forecast period", "triggering_dri": "Triggering risk score", "issue_date": "Forecast updated"}), use_container_width=True, hide_index=True)
+responsive_table(county_advisory[["priority", "advisory", "rationale", "triggering_period", "triggering_dri", "issue_date"]].rename(columns={"priority": "Priority", "advisory": "Recommended action", "rationale": "Why this was generated", "triggering_period": "Forecast period", "triggering_dri": "Triggering risk score", "issue_date": "Forecast updated"}), numeric_columns={"Triggering risk score"})
 st.subheader("Likelihood of drought")
 st.plotly_chart(forecast_probability_figure(county_filter(data["forecasts"], county_id)), use_container_width=True)
 st.caption("Likelihood of drought is distinct from rainfall conditions and the overall drought-risk score.")

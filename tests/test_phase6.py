@@ -6,7 +6,7 @@ from src.phase6.data import (COUNTIES, COUNTY_NAMES, COUNTY_ORDER, ARTIFACTS, bo
                              forecast_period_label, forecast_periods, load_data,
                              latest_by_county, manifest_inventory, validate_frame)
 from src.phase6.rules import advisories, alerts
-from src.phase6.ui import map_figure
+from src.phase6.ui import _forecast_summary, map_figure, risk_figure
 
 
 def test_phase6_artifacts_cover_six_counties_and_three_horizons():
@@ -66,8 +66,18 @@ def test_map_figure_supports_installed_plotly_map_api():
     data = load_data()
     values = latest_by_county(data["historical_dri"], "date")
     figure = map_figure(boundary_geojson(), values, "dri", "DRI", "DRI")
-    assert len(figure.data) == 1
-    assert set(figure.data[0].locations) == set(COUNTIES)
+    assert len(figure.data) >= 1
+    locations = {location for trace in figure.data for location in trace.locations}
+    assert locations == set(COUNTIES)
+    assert {trace.name for trace in figure.data}.issubset({"Very Low", "Low", "Moderate", "High", "Very High"})
+
+
+def test_risk_figure_is_horizontal_and_contains_all_counties():
+    data = load_data()
+    figure = risk_figure(latest_by_county(data["historical_dri"], "date"))
+    assert figure.data[0].orientation == "h"
+    counties = {county for trace in figure.data for county in trace.y}
+    assert counties == set(COUNTY_NAMES)
 
 
 def test_dashboard_navigation_has_exactly_six_primary_pages():
@@ -130,6 +140,37 @@ def test_forecast_period_labels_derive_from_loaded_issue_date_and_preserve_recor
         assert rows["target_month"].eq(rows["target_month"].iloc[0]).all()
     assert len(view) == 18
     assert set(view["county_name"]) == set(COUNTY_NAMES)
+
+
+def test_overview_forecast_summary_keeps_probability_and_forward_score_separate():
+    data = load_data()
+    summary = _forecast_summary(data)
+    assert list(summary["Forecast period"]) == ["January 2027", "February 2027", "March 2027"]
+    assert list(summary.columns) == ["Forecast period", "Likelihood of drought", "Overall risk score"]
+    assert all(summary["Likelihood of drought"].str.endswith("%"))
+    assert all(summary["Overall risk score"].str.endswith(" / 100"))
+
+
+def test_forecast_elevated_count_is_distinct_counties():
+    data = load_data()
+    h1 = data["forward_dri"].query("horizon_months == 1")
+    expected = h1.loc[h1["dri_risk_category"].isin({"High", "Very High"}), "county_id"].nunique()
+    assert expected == 4
+
+
+def test_shared_table_usage_has_no_streamlit_dataframe_grids():
+    page_sources = "\n".join(
+        Path(path).read_text(encoding="utf-8")
+        for path in [
+            "pages/01_Overview.py", "pages/02_County.py", "pages/03_Forecast.py",
+            "pages/04_RiskIndex.py", "pages/05_FoodSecurity.py", "pages/06_Data.py",
+            "pages/08_Map.py", "pages/09_Alerts.py",
+        ]
+    )
+    assert "st.dataframe(" not in page_sources
+    ui_source = Path("src/phase6/ui.py").read_text(encoding="utf-8")
+    assert "table-layout: fixed" in ui_source
+    assert "data-label" in ui_source
 
 
 def test_visible_page_sources_use_clean_labels_and_no_prototype_language():
