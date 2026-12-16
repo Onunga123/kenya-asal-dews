@@ -191,6 +191,30 @@ def forecast_periods(frame: pd.DataFrame) -> pd.DataFrame:
     result["lead_time"] = result["horizon_months"].map(forecast_lead_label)
     return result
 
+
+def forecast_target_month(frame: pd.DataFrame, county_id: str | None, horizon_months: int) -> pd.Timestamp | None:
+    """Resolve a county scope and horizon to its actual forecast target month."""
+    matches = frame[
+        frame["horizon_months"].eq(horizon_months)
+    ]
+    if county_id is not None:
+        matches = matches[matches["county_id"].eq(county_id)]
+    targets = matches["target_month"].dropna().dt.to_period("M").unique()
+    if len(targets) != 1:
+        return None
+    return targets[0].to_timestamp()
+
+
+def forecast_period_filter(frame: pd.DataFrame, county_id: str | None, target_month) -> pd.DataFrame:
+    """Select records for one county or all counties and a target calendar month."""
+    if target_month is None:
+        return frame.iloc[0:0].copy()
+    target_period = pd.Timestamp(target_month).to_period("M")
+    selected = frame[frame["target_month"].dt.to_period("M").eq(target_period)]
+    if county_id is not None:
+        selected = selected[selected["county_id"].eq(county_id)]
+    return selected.copy()
+
 def boundary_geojson() -> dict[str, Any]:
     path = ARTIFACTS["boundaries"]
     if not path.is_file():

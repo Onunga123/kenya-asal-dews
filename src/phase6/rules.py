@@ -9,7 +9,14 @@ ELEVATED = {"High", "Very High"}
 PRIORITY = {"Priority": 0, "Watch": 1, "Routine": 2}
 
 
-def advisories(forward: pd.DataFrame, historical: pd.DataFrame) -> pd.DataFrame:
+def advisories(forward: pd.DataFrame, historical: pd.DataFrame, *, target_month=None) -> pd.DataFrame:
+    """Return traceable advisories, optionally limited to one target month.
+
+    The rule is evaluated against all supplied forward periods first.  When a
+    target month is requested, an advisory is retained only if its rule applies
+    to that month's actual county record.  This preserves advisories spanning
+    multiple periods without making their applicability depend on row order.
+    """
     latest = (historical.sort_values("date")
               .groupby("county_id", as_index=False).tail(1)
               .set_index("county_id"))
@@ -50,6 +57,42 @@ def advisories(forward: pd.DataFrame, historical: pd.DataFrame) -> pd.DataFrame:
             "persistent_elevated": len(elevated) == 3,
         })
     result = pd.DataFrame(rows)
+    if result.empty:
+        return pd.DataFrame(columns=[
+            "county_id", "county_name", "priority", "advisory", "rationale",
+            "issue_date", "triggering_horizon", "triggering_period", "triggering_dri",
+            "triggering_classification", "persistent_elevated",
+        ])
+    if target_month is not None:
+        target_period = pd.Timestamp(target_month).to_period("M")
+        applicable = []
+        for _, row in result.iterrows():
+            county_forward = forward[forward["county_id"] == row["county_id"]]
+            selected_period = county_forward[
+                county_forward["target_month"].dt.to_period("M") == target_period
+            ]
+            if selected_period.empty:
+                applicable.append(False)
+            elif row["priority"] == "Routine" or row["triggering_horizon"] == "Current":
+                applicable.append(True)
+            else:
+                applicable.append(selected_period["dri_risk_category"].isin(ELEVATED).any())
+        result = result.loc[applicable].reset_index(drop=True)
+        if not result.empty:
+            for index, row in result.iterrows():
+                county_forward = forward[forward["county_id"] == row["county_id"]]
+                selected_period = county_forward[
+                    county_forward["target_month"].dt.to_period("M") == target_period
+                ]
+                if row["priority"] != "Routine" and row["triggering_horizon"] != "Current":
+                    selected_record = selected_period.sort_values("target_month").iloc[0]
+                    result.loc[index, "triggering_period"] = pd.Timestamp(
+                        selected_record["target_month"]
+                    ).strftime("%B %Y")
+                    result.loc[index, "triggering_horizon"] = f"H{int(selected_record['horizon_months'])}"
+                    if row["persistent_elevated"]:
+                        result.loc[index, "triggering_dri"] = selected_record["dri"]
+                        result.loc[index, "triggering_classification"] = selected_record["dri_risk_category"]
     return result.sort_values(
         ["priority", "county_name"],
         key=lambda col: col.map(PRIORITY) if col.name == "priority" else col,

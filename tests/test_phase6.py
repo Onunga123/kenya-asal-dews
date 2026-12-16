@@ -2,8 +2,10 @@ import pandas as pd
 from pathlib import Path
 
 from src.phase6.data import (COUNTIES, COUNTY_NAMES, COUNTY_ORDER, ARTIFACTS, boundary_geojson,
-                             add_calendar_months, county_filter, csv_bytes, excel_bytes,
-                             forecast_period_label, forecast_periods, load_data,
+                             add_calendar_months, county_filter, csv_bytes,
+                             excel_bytes,
+                             forecast_period_filter, forecast_period_label, forecast_periods,
+                             forecast_target_month, load_data,
                              latest_by_county, manifest_inventory, validate_frame)
 from src.phase6.rules import advisories, alerts
 from src.phase6.ui import _forecast_summary, map_figure, risk_figure
@@ -24,6 +26,64 @@ def test_filter_and_latest_preserve_county_order_and_missing_values():
     assert list(latest.county_id) == COUNTY_ORDER
     assert len(county_filter(data["forward_dri"], "KE-43")) == 3
     assert data["historical_dri"].dri.isna().any()
+
+
+def test_county_filter_keeps_all_counties_as_all_counties():
+    data = load_data()
+    all_counties = county_filter(data["historical_dri"], None)
+    assert set(all_counties.county_id) == set(COUNTIES)
+    assert all_counties.county_id.nunique() == 6
+
+    explicit = "KE-25"
+    assert county_filter(data["historical_dri"], explicit).county_id.unique().tolist() == [explicit]
+
+
+def test_county_forecast_period_selection_uses_actual_target_month():
+    data = load_data()
+    for horizon, expected_month in ((1, "2027-01-01"), (2, "2027-02-01"), (3, "2027-03-01")):
+        target = forecast_target_month(data["forward_dri"], "KE-43", horizon)
+        assert target == pd.Timestamp(expected_month)
+        selected = forecast_period_filter(data["forward_dri"], "KE-43", target)
+        assert len(selected) == 1
+        assert selected.iloc[0].target_month.to_period("M") == target.to_period("M")
+        assert selected.iloc[0].horizon_months == horizon
+
+    target = forecast_target_month(data["forward_dri"], None, 2)
+    selected = forecast_period_filter(data["forward_dri"], None, target)
+    assert selected.county_id.nunique() == 6
+    assert selected.horizon_months.eq(2).all()
+
+
+def test_county_advisory_period_filter_keeps_only_applicable_period():
+    data = load_data()
+    county_forward = data["forward_dri"].query("county_id == 'KE-43'")
+    county_historical = data["historical_dri"].query("county_id == 'KE-43'")
+    all_periods = advisories(county_forward, county_historical)
+    selected = advisories(
+        county_forward,
+        county_historical,
+        target_month=pd.Timestamp("2027-03-01"),
+    )
+    assert len(selected) == len(all_periods)
+    assert selected["county_id"].eq("KE-43").all()
+    assert bool(selected.iloc[0]["persistent_elevated"]) is True
+
+    unavailable = advisories(
+        county_forward,
+        county_historical,
+        target_month=pd.Timestamp("2030-01-01"),
+    )
+    assert unavailable.empty
+
+    routine_forward = data["forward_dri"].query("county_id == 'KE-25'")
+    routine_historical = data["historical_dri"].query("county_id == 'KE-25'")
+    routine = advisories(
+        routine_forward,
+        routine_historical,
+        target_month=pd.Timestamp("2027-02-01"),
+    )
+    assert routine.iloc[0]["triggering_period"] == "Current conditions"
+    assert routine.iloc[0]["triggering_horizon"] == "Current"
 
 
 def test_loader_validation_rejects_missing_columns_or_counties():

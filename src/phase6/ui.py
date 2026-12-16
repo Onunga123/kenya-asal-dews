@@ -265,6 +265,25 @@ def historical_figure(frame, title="Historical drought indicators"):
 
 def county_history_figure(features, historical, title="Historical rainfall conditions and overall drought risk"):
     """Show historical SPI and DRI with separate axes so scores are not conflated."""
+    if features["county_id"].nunique() > 1:
+        chart = features[["date", "county_name", "spi_3m"]].sort_values(["county_name", "date"])
+        fig = px.line(
+            chart,
+            x="date",
+            y="spi_3m",
+            color="county_name",
+            category_orders={"county_name": COUNTY_NAMES},
+            title="Historical rainfall conditions by county",
+            labels={"date": "Month", "spi_3m": "Rainfall condition", "county_name": "County"},
+        )
+        fig.update_layout(
+            height=400,
+            plot_bgcolor="white",
+            paper_bgcolor="white",
+            margin=dict(l=10, r=10, t=55, b=10),
+            legend=dict(orientation="h", y=1.08),
+        )
+        return fig
     spi = features[["date", "spi_3m", "spi_6m"]].sort_values("date")
     dri = historical[["date", "dri"]].sort_values("date")
     fig = go.Figure()
@@ -357,16 +376,25 @@ def rainfall_trend_figure(data, title="Rainfall conditions over time"):
     return historical_figure(frame, title)
 
 
-def forecast_cards(data, county_id: str | None = None) -> None:
-    """Render three independent forecast cards using actual issue dates."""
+def forecast_cards(data, county_id: str | None = None, target_month=None) -> None:
+    """Render forecast cards, optionally limited to one actual target month."""
     forecasts = data["forecasts"] if county_id is None else data["forecasts"].query("county_id == @county_id")
     forward = data["forward_dri"] if county_id is None else data["forward_dri"].query("county_id == @county_id")
+    if target_month is not None:
+        target_period = pd.Timestamp(target_month).to_period("M")
+        forecasts = forecasts[forecasts["target_month"].dt.to_period("M") == target_period]
+        forward = forward[forward["target_month"].dt.to_period("M") == target_period]
+        if forecasts.empty and forward.empty:
+            st.info("No forecast data available for the selected period.")
+            return
     issue = forecasts["issue_month"].max()
-    cols = st.columns(3)
-    for col, horizon in zip(cols, (1, 2, 3)):
+    horizons = sorted(set(forecasts["horizon_months"]).union(forward["horizon_months"]))
+    cols = st.columns(len(horizons))
+    for col, horizon in zip(cols, horizons):
         probability = forecasts.loc[forecasts.horizon_months == horizon, "predicted_drought_probability"].mean()
         dri = forward.loc[forward.horizon_months == horizon, "dri"].mean()
-        period = forecast_period_label(issue, horizon)
+        period = (pd.Timestamp(target_month).strftime("%B %Y")
+                  if target_month is not None else forecast_period_label(issue, horizon))
         with col:
             st.markdown(
                 f'<div class="dews-card"><h3>{period}</h3>'
