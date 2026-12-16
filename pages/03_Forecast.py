@@ -13,7 +13,7 @@ from src.phase6.ui import (
     sidebar_filters,
 )
 
-page("Forecasts", "Compare the three independent forecast periods, likelihoods and overall drought-risk scores")
+page("Forecasts", "Compare future likelihood of drought and overall risk across the three target periods")
 data = get_data()
 county_id, horizon = sidebar_filters(data)
 data_status(data)
@@ -23,9 +23,8 @@ frame = county_filter(data["forecasts"], county_id)
 forward = county_filter(data["forward_dri"], county_id)
 issue = frame["issue_month"].max()
 
-st.caption("Likelihood of drought and overall drought risk are separate measures. Rainfall conditions are historical signals and are not mixed into either forecast measure.")
 comparison = st.multiselect(
-    "Forecast periods to compare",
+    "Target periods to compare",
     [1, 2, 3],
     default=[1, 2, 3],
     format_func=lambda value: forecast_period_label(issue, value),
@@ -44,13 +43,12 @@ st.subheader(f"{period} comparison")
 selected_view = forecast_periods(selected).rename(columns={
     "county_name": "County",
     "forecast_period": "Forecast period",
-    "lead_time": "Lead time",
     "issue_month": "Forecast updated",
     "predicted_drought_probability": "Likelihood of drought",
     "predicted_drought": "Drought classification",
 })
 responsive_table(
-    selected_view[["County", "Forecast updated", "Forecast period", "Lead time", "Likelihood of drought", "Drought classification"]],
+    selected_view[["County", "Forecast updated", "Forecast period", "Likelihood of drought", "Drought classification"]],
 )
 
 st.subheader("Overall drought risk by forecast period")
@@ -60,7 +58,6 @@ forward_view = forecast_periods(forward_selected).rename(columns={
     "county_name": "County",
     "forecast_issue_month": "Forecast updated",
     "forecast_period": "Forecast period",
-    "lead_time": "Lead time",
     "dri": "Overall risk score",
     "dri_risk_category": "Overall drought risk",
     "hazard_score": "Drought conditions",
@@ -68,7 +65,7 @@ forward_view = forecast_periods(forward_selected).rename(columns={
     "vulnerability_score": "Community vulnerability",
 })
 responsive_table(
-    forward_view[["County", "Forecast updated", "Forecast period", "Lead time", "Overall risk score", "Overall drought risk", "Drought conditions", "Food-security conditions", "Community vulnerability"]],
+    forward_view[["County", "Forecast updated", "Forecast period", "Overall risk score", "Overall drought risk", "Drought conditions", "Food-security conditions", "Community vulnerability"]],
     numeric_columns={"Overall risk score", "Drought conditions", "Food-security conditions", "Community vulnerability"},
 )
 
