@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+from calendar import monthrange
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +15,7 @@ COUNTIES = {
     "KE-46": "Wajir", "KE-07": "Garissa", "KE-09": "Isiolo",
 }
 COUNTY_ORDER = list(COUNTIES)
+COUNTY_NAMES = list(COUNTIES.values())
 ARTIFACTS = {
     "indices": ROOT / "data/processed/phase3/synthetic_v1/indices.parquet",
     "features": ROOT / "data/processed/phase3/synthetic_v1/features.parquet",
@@ -113,6 +116,20 @@ def load_data() -> dict[str, pd.DataFrame]:
         raise ValueError("Phase 4 artifact does not contain H1, H2 and H3")
     if set(data["forward_dri"]["horizon_months"]) != {1, 2, 3}:
         raise ValueError("Phase 5 forward DRI artifact does not contain H1, H2 and H3")
+    if data["forecasts"]["issue_month"].nunique() != 1:
+        raise ValueError("Phase 4 latest output must contain one forecast issue month")
+    if data["forward_dri"]["forecast_issue_month"].nunique() != 1:
+        raise ValueError("Phase 5 latest output must contain one forecast issue month")
+    if data["forecasts"]["issue_month"].iloc[0] != data["forward_dri"]["forecast_issue_month"].iloc[0]:
+        raise ValueError("Phase 4 and Phase 5 forecast outputs have different issue months")
+    for frame, issue_column in ((data["forecasts"], "issue_month"), (data["forward_dri"], "forecast_issue_month")):
+        expected_targets = [
+            forecast_target_date(issue, int(horizon)).to_period("M")
+            for issue, horizon in zip(frame[issue_column], frame["horizon_months"])
+        ]
+        actual_targets = frame["target_month"].dt.to_period("M").tolist()
+        if expected_targets != actual_targets:
+            raise ValueError("Forecast target months do not agree with issue dates and horizons")
     forecast_keys = data["forecasts"].duplicated(["county_id", "horizon_months"])
     dri_keys = data["forward_dri"].duplicated(["county_id", "horizon_months"])
     if forecast_keys.any() or dri_keys.any():
@@ -128,6 +145,51 @@ def county_filter(frame: pd.DataFrame, county_id: str | None = None) -> pd.DataF
     if county_id is None:
         return frame.copy()
     return frame[frame["county_id"] == county_id].copy()
+
+
+def county_name(county_id: str) -> str:
+    """Return a clean user-facing name while retaining IDs internally."""
+    return COUNTIES[county_id]
+
+
+def add_calendar_months(date, months: int) -> pd.Timestamp:
+    """Add calendar months with year rollover and month-end handling."""
+    source = pd.Timestamp(date)
+    month_index = source.year * 12 + source.month - 1 + months
+    year, month_zero_based = divmod(month_index, 12)
+    month = month_zero_based + 1
+    day = min(source.day, monthrange(year, month)[1])
+    return pd.Timestamp(datetime(year, month, day))
+
+
+def forecast_target_date(issue_date, horizon_months: int) -> pd.Timestamp:
+    """Calculate a target date from the actual forecast issue date."""
+    if horizon_months not in {1, 2, 3}:
+        raise ValueError("Forecast horizon must be 1, 2 or 3 months")
+    return add_calendar_months(issue_date, horizon_months)
+
+
+def forecast_period_label(issue_date, horizon_months: int) -> str:
+    """Return the prominent target period label, such as ``January 2027``."""
+    return forecast_target_date(issue_date, horizon_months).strftime("%B %Y")
+
+
+def forecast_lead_label(horizon_months: int) -> str:
+    if horizon_months not in {1, 2, 3}:
+        raise ValueError("Forecast horizon must be 1, 2 or 3 months")
+    return f"{horizon_months} month{'s' if horizon_months != 1 else ''} ahead"
+
+
+def forecast_periods(frame: pd.DataFrame) -> pd.DataFrame:
+    """Add issue-date-derived labels to forecast or forward-DRI records."""
+    result = frame.copy()
+    issue_column = "forecast_issue_month" if "forecast_issue_month" in result else "issue_month"
+    result["forecast_period"] = [
+        forecast_period_label(issue, int(horizon))
+        for issue, horizon in zip(result[issue_column], result["horizon_months"])
+    ]
+    result["lead_time"] = result["horizon_months"].map(forecast_lead_label)
+    return result
 
 def boundary_geojson() -> dict[str, Any]:
     path = ARTIFACTS["boundaries"]

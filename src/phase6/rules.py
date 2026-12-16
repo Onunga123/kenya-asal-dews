@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import pandas as pd
 
+from .data import forecast_period_label
+
 ELEVATED = {"High", "Very High"}
 PRIORITY = {"Priority": 0, "Watch": 1, "Routine": 2}
 
@@ -19,12 +21,13 @@ def advisories(forward: pd.DataFrame, historical: pd.DataFrame) -> pd.DataFrame:
         trigger = elevated.iloc[0] if not elevated.empty else None
         if len(elevated) == 3:
             priority = "Priority"
-            advisory = "Persistent elevated forward risk across H1–H3; review preparedness and contingency options."
+            advisory = "Persistent elevated forward risk across all three forecast periods; review preparedness and contingency options."
             rationale = "All three forward DRI classifications are High or Very High."
         elif not elevated.empty:
             priority = "Watch"
-            advisory = f"Elevated forward risk first appears at H{int(trigger.horizon_months)}; increase monitoring and readiness review."
-            rationale = f"H{int(trigger.horizon_months)} forward DRI is {trigger.dri_risk_category}."
+            period = forecast_period_label(trigger.forecast_issue_month, int(trigger.horizon_months))
+            advisory = f"Elevated forward risk first appears in {period}; increase monitoring and readiness review."
+            rationale = f"{period} overall drought risk is {trigger.dri_risk_category}."
         elif current["dri_risk_category"] in ELEVATED:
             priority = "Watch"
             advisory = "Current DRI is elevated; maintain active monitoring while forward risk is reviewed."
@@ -32,7 +35,7 @@ def advisories(forward: pd.DataFrame, historical: pd.DataFrame) -> pd.DataFrame:
         else:
             priority = "Routine"
             advisory = "No configured elevated-risk trigger; continue routine monitoring."
-            rationale = "Current and H1–H3 DRI classifications are below the elevated threshold."
+            rationale = "Current and all three forecast-period DRI classifications are below the elevated threshold."
         rows.append({
             "county_id": county_id,
             "county_name": group.iloc[0].county_name,
@@ -41,6 +44,7 @@ def advisories(forward: pd.DataFrame, historical: pd.DataFrame) -> pd.DataFrame:
             "rationale": rationale,
             "issue_date": group["forecast_issue_month"].max(),
             "triggering_horizon": f"H{int(trigger.horizon_months)}" if trigger is not None else "Current",
+            "triggering_period": forecast_period_label(trigger.forecast_issue_month, int(trigger.horizon_months)) if trigger is not None else "Current conditions",
             "triggering_dri": trigger.dri if trigger is not None else current.dri,
             "triggering_classification": trigger.dri_risk_category if trigger is not None else current.dri_risk_category,
             "persistent_elevated": len(elevated) == 3,

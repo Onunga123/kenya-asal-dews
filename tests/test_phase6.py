@@ -1,8 +1,9 @@
 import pandas as pd
 from pathlib import Path
 
-from src.phase6.data import (COUNTIES, COUNTY_ORDER, ARTIFACTS, boundary_geojson,
-                             county_filter, csv_bytes, excel_bytes, load_data,
+from src.phase6.data import (COUNTIES, COUNTY_NAMES, COUNTY_ORDER, ARTIFACTS, boundary_geojson,
+                             add_calendar_months, county_filter, csv_bytes, excel_bytes,
+                             forecast_period_label, forecast_periods, load_data,
                              latest_by_county, manifest_inventory, validate_frame)
 from src.phase6.rules import advisories, alerts
 from src.phase6.ui import map_figure
@@ -69,15 +70,15 @@ def test_map_figure_supports_installed_plotly_map_api():
     assert set(figure.data[0].locations) == set(COUNTIES)
 
 
-def test_dashboard_navigation_has_six_primary_pages_and_secondary_reference_pages():
+def test_dashboard_navigation_has_exactly_six_primary_pages():
     app_source = Path("app.py").read_text(encoding="utf-8")
     primary_titles = [
         "Overview", "County Monitor", "Forecasts", "Risk Map",
         "Food Security", "Decision Support",
     ]
-    secondary_titles = ["Downloads & Data", "About & Data Sources"]
     assert all(f'title="{title}"' in app_source for title in primary_titles)
-    assert all(f'title="{title}"' in app_source for title in secondary_titles)
+    assert 'title="Downloads & Data"' not in app_source
+    assert 'title="About & Data Sources"' not in app_source
     assert 'title="Drought Risk Index"' not in app_source
     assert 'title="Risk monitoring and advisories"' not in app_source
 
@@ -86,7 +87,73 @@ def test_advisories_expose_triggering_outputs_for_decision_support():
     data = load_data()
     result = advisories(data["forward_dri"], data["historical_dri"])
     assert {
-        "triggering_horizon", "triggering_dri", "triggering_classification",
+        "triggering_horizon", "triggering_period", "triggering_dri", "triggering_classification",
         "issue_date", "rationale", "persistent_elevated",
     }.issubset(result.columns)
     assert set(result.triggering_horizon).issubset({"Current", "H1", "H2", "H3"})
+
+
+def test_forecast_period_labels_cover_all_months_and_year_boundaries():
+    expected = {
+        1: ["February 2027", "March 2027", "April 2027"],
+        2: ["March 2027", "April 2027", "May 2027"],
+        3: ["April 2027", "May 2027", "June 2027"],
+        4: ["May 2027", "June 2027", "July 2027"],
+        5: ["June 2027", "July 2027", "August 2027"],
+        6: ["July 2027", "August 2027", "September 2027"],
+        7: ["August 2027", "September 2027", "October 2027"],
+        8: ["September 2027", "October 2027", "November 2027"],
+        9: ["October 2027", "November 2027", "December 2027"],
+        10: ["November 2027", "December 2027", "January 2028"],
+        11: ["December 2027", "January 2028", "February 2028"],
+        12: ["January 2028", "February 2028", "March 2028"],
+    }
+    for month, labels in expected.items():
+        issue = f"2027-{month:02d}-01"
+        assert [forecast_period_label(issue, horizon) for horizon in (1, 2, 3)] == labels
+
+
+def test_calendar_month_end_and_leap_year_arithmetic():
+    assert add_calendar_months("2027-01-31", 1) == pd.Timestamp("2027-02-28")
+    assert add_calendar_months("2028-01-31", 1) == pd.Timestamp("2028-02-29")
+    assert add_calendar_months("2027-12-01", 3) == pd.Timestamp("2028-03-01")
+
+
+def test_forecast_period_labels_derive_from_loaded_issue_date_and_preserve_records():
+    data = load_data()
+    view = forecast_periods(data["forecasts"])
+    issue = data["forecasts"]["issue_month"].max()
+    assert set(view["forecast_period"]) == {"January 2027", "February 2027", "March 2027"}
+    for horizon in (1, 2, 3):
+        rows = view[view["horizon_months"] == horizon]
+        assert rows["forecast_period"].eq(forecast_period_label(issue, horizon)).all()
+        assert rows["target_month"].eq(rows["target_month"].iloc[0]).all()
+    assert len(view) == 18
+    assert set(view["county_name"]) == set(COUNTY_NAMES)
+
+
+def test_visible_page_sources_use_clean_labels_and_no_prototype_language():
+    page_sources = "\n".join(Path(path).read_text(encoding="utf-8") for path in [
+        "pages/01_Overview.py", "pages/02_County.py", "pages/03_Forecast.py",
+        "pages/05_FoodSecurity.py", "pages/08_Map.py", "pages/09_Alerts.py",
+    ])
+    assert "Synthetic-data disclosure" not in page_sources
+    assert "prototype" not in page_sources.lower()
+    assert "({code})" not in page_sources
+
+
+def test_forecast_display_sorting_keeps_internal_horizon_out_of_visible_columns():
+    data = load_data()
+    county_forward = data["forward_dri"].query("county_id == 'KE-43'")
+    county_view = forecast_periods(county_forward).sort_values("horizon_months")
+    county_display = county_view[["forecast_period", "lead_time", "dri", "dri_risk_category"]]
+    assert county_display["forecast_period"].tolist() == ["January 2027", "February 2027", "March 2027"]
+    assert "horizon_months" not in county_display.columns
+
+    elevated = data["forward_dri"][data["forward_dri"]["dri_risk_category"].isin({"High", "Very High"})]
+    signal_view = forecast_periods(elevated).sort_values(["county_name", "horizon_months"])
+    signal_display = signal_view[["county_name", "forecast_period", "dri"]]
+    period_order = {"January 2027": 1, "February 2027": 2, "March 2027": 3}
+    for _, county_rows in signal_display.groupby("county_name", sort=False):
+        assert county_rows["forecast_period"].map(period_order).is_monotonic_increasing
+    assert "horizon_months" not in signal_display.columns
