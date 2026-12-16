@@ -18,7 +18,7 @@ else:
     period = forecast_period_label(data["forecasts"]["issue_month"].max(), horizon)
     title = f"{period} overall drought risk by county"
 values = county_filter(values, county_id)
-st.plotly_chart(map_figure(get_boundaries(), values, "dri", title, "Overall drought risk"), use_container_width=True)
+st.plotly_chart(map_figure(get_boundaries(), values, "dri", title, "Overall drought risk"), width="stretch")
 if county_id is not None:
     county_name = values.iloc[0].county_name if not values.empty else county_id
     st.info(f"Selected county: {county_name}. Use County Monitor for the full county view.")

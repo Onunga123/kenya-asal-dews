@@ -33,7 +33,15 @@ def _cached_data():
 
 @st.cache_data(show_spinner=False)
 def _cached_boundaries():
-    return boundary_geojson()
+    boundaries = boundary_geojson()
+    county_ids = set(COUNTIES)
+    return {
+        **boundaries,
+        "features": [
+            feature for feature in boundaries.get("features", [])
+            if feature.get("properties", {}).get("shapeISO") in county_ids
+        ],
+    }
 
 
 def get_boundaries():
@@ -296,36 +304,88 @@ def county_history_figure(features, historical, title="Historical rainfall condi
                       legend=dict(orientation="h", y=1.08))
     return fig
 
-def map_figure(boundaries, values, value_column, title, legend_title):
-    geo = boundaries.copy()
-    for feature in geo.get("features", []):
-        props = feature.setdefault("properties", {})
-        props["county_id"] = props.get("shapeISO") or props.get("county_id")
-    display_values = forecast_periods(values) if "horizon_months" in values.columns else values.copy()
-    optional_columns = [column for column in ("dri_risk_category", "forecast_period") if column in display_values.columns]
-    chart = display_values[["county_id", "county_name", value_column] + optional_columns].copy()
-    map_color = "dri_risk_category" if "dri_risk_category" in chart.columns else value_column
-    # Plotly 6 renamed the Mapbox helper to ``choropleth_map``.  Keep the
-    # Mapbox fallback for older environments without changing the visual
-    # contract of the application.
-    map_function = getattr(px, "choropleth_map", None) or px.choropleth_mapbox
-    map_options = {
-        "geojson": geo, "locations": "county_id",
-        "featureidkey": "properties.county_id", "color": map_color,
-        "hover_name": "county_name",
-        "hover_data": {value_column: ":.2f", **{column: True for column in optional_columns if column != map_color}},
-        "center": {"lat": 1.2, "lon": 38.0}, "zoom": 4.5,
-        "title": title, "labels": {value_column: legend_title, map_color: "Risk level"},
+@st.cache_data(show_spinner=False)
+def _cached_map_figure(boundaries, values, value_column, title, legend_title):
+    """Build one compact choropleth for one immutable map input state."""
+    geo = {
+        **boundaries,
+        "features": [
+            {
+                **feature,
+                "properties": {
+                    **feature.get("properties", {}),
+                    "county_id": feature.get("properties", {}).get("shapeISO")
+                    or feature.get("properties", {}).get("county_id"),
+                },
+            }
+            for feature in boundaries.get("features", [])
+        ],
     }
-    if map_color == "dri_risk_category":
-        map_options["color_discrete_map"] = RISK_COLORS
-    if map_function is px.choropleth_map:
-        map_options["map_style"] = "carto-positron"
+    display_values = forecast_periods(values) if "horizon_months" in values.columns else values.copy()
+    optional_columns = [
+        column for column in ("dri_risk_category", "forecast_period")
+        if column in display_values.columns
+    ]
+    chart = display_values[["county_id", "county_name", value_column] + optional_columns].copy()
+    category_order = list(RISK_COLORS)
+    category_codes = {category: index for index, category in enumerate(category_order)}
+    if "dri_risk_category" in chart.columns:
+        chart["_risk_code"] = chart["dri_risk_category"].map(category_codes)
+        color_column = "_risk_code"
+        colors = [RISK_COLORS[category] for category in category_order]
+        colorscale = [[index / (len(colors) - 1), color] for index, color in enumerate(colors)]
+        colorbar = {
+            "title": {"text": "Risk level"},
+            "tickmode": "array",
+            "tickvals": list(range(len(category_order))),
+            "ticktext": category_order,
+        }
     else:
-        map_options["mapbox_style"] = "carto-positron"
-    fig = map_function(chart, **map_options)
-    fig.update_layout(margin=dict(l=0, r=0, t=48, b=0), height=430)
+        color_column = value_column
+        colorscale = "Viridis"
+        colorbar = {"title": {"text": legend_title}}
+
+    hover_text = []
+    for _, row in chart.iterrows():
+        lines = [f"County: {row['county_name']}"]
+        if "dri_risk_category" in chart.columns:
+            lines.append(f"Risk level: {row['dri_risk_category']}")
+        lines.append(f"{legend_title}: {row[value_column]:.2f}")
+        if "forecast_period" in chart.columns:
+            lines.append(f"Forecast period: {row['forecast_period']}")
+        hover_text.append("<br>".join(lines))
+
+    trace_options = {
+        "geojson": geo,
+        "locations": chart["county_id"],
+        "featureidkey": "properties.county_id",
+        "z": chart[color_column],
+        "text": hover_text,
+        "hovertemplate": "%{text}<extra></extra>",
+        "colorbar": colorbar,
+    }
+    if "dri_risk_category" in chart.columns:
+        trace_options.update({
+            "zmin": 0,
+            "zmax": len(category_order) - 1,
+            "colorscale": colorscale,
+        })
+    else:
+        trace_options["colorscale"] = colorscale
+
+    fig = go.Figure(go.Choroplethmap(**trace_options))
+    fig.update_layout(
+        map={"style": "carto-positron", "center": {"lat": 1.2, "lon": 38.0}, "zoom": 4.5},
+        title=title,
+        margin=dict(l=0, r=0, t=48, b=0),
+        height=430,
+    )
     return fig
+
+
+def map_figure(boundaries, values, value_column, title, legend_title):
+    """Return a cached six-county map without duplicating boundary geometry."""
+    return _cached_map_figure(boundaries, values, value_column, title, legend_title)
 
 def download_pair(label: str, frame, filename: str) -> None:
     left, right = st.columns(2)
@@ -474,7 +534,7 @@ def render_overview(data) -> None:
     with map_col:
         st.plotly_chart(
             map_figure(get_boundaries(), historical, "dri", "Current overall drought risk", "Overall risk score"),
-            use_container_width=True,
+            width="stretch",
             config={"responsive": True, "displaylogo": False},
         )
     with chart_col:

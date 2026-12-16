@@ -1,5 +1,8 @@
+import hashlib
 import pandas as pd
+import plotly.io as pio
 from pathlib import Path
+from shapely.geometry import shape
 
 from src.phase6.data import (COUNTIES, COUNTY_NAMES, COUNTY_ORDER, ARTIFACTS, boundary_geojson,
                              add_calendar_months, county_filter, csv_bytes,
@@ -8,7 +11,7 @@ from src.phase6.data import (COUNTIES, COUNTY_NAMES, COUNTY_ORDER, ARTIFACTS, bo
                              forecast_target_month, load_data,
                              latest_by_county, manifest_inventory, validate_frame)
 from src.phase6.rules import advisories, alerts
-from src.phase6.ui import _forecast_summary, map_figure, risk_figure
+from src.phase6.ui import RISK_COLORS, _forecast_summary, get_boundaries, map_figure, risk_figure
 
 
 def test_phase6_artifacts_cover_six_counties_and_three_horizons():
@@ -125,11 +128,65 @@ def test_manifest_inventory_reports_validated_phase_lineage():
 def test_map_figure_supports_installed_plotly_map_api():
     data = load_data()
     values = latest_by_county(data["historical_dri"], "date")
-    figure = map_figure(boundary_geojson(), values, "dri", "DRI", "DRI")
-    assert len(figure.data) >= 1
-    locations = {location for trace in figure.data for location in trace.locations}
+    figure = map_figure(get_boundaries(), values, "dri", "DRI", "DRI")
+    assert len(figure.data) == 1
+    locations = set(figure.data[0].locations)
     assert locations == set(COUNTIES)
-    assert {trace.name for trace in figure.data}.issubset({"Very Low", "Low", "Moderate", "High", "Very High"})
+    assert figure.data[0].hovertemplate == "%{text}<extra></extra>"
+    assert list(figure.data[0].colorbar.ticktext) == list(RISK_COLORS)
+    assert len(figure.data[0].geojson["features"]) == 6
+
+
+def test_map_geometry_is_six_counties_valid_and_source_is_unchanged():
+    source_path = ARTIFACTS["boundaries"]
+    source_hash = hashlib.sha256(source_path.read_bytes()).hexdigest()
+    boundaries = get_boundaries()
+    expected_ids = set(COUNTIES)
+    features = boundaries["features"]
+
+    assert len(features) == 6
+    assert {feature["properties"]["shapeISO"] for feature in features} == expected_ids
+    assert all(feature["geometry"]["type"] in {"Polygon", "MultiPolygon"} for feature in features)
+    assert all(shape(feature["geometry"]).is_valid for feature in features)
+
+    values = latest_by_county(load_data()["historical_dri"], "date")
+    figure = map_figure(boundaries, values, "dri", "DRI", "DRI")
+    rendered_ids = {
+        feature["properties"]["county_id"]
+        for feature in figure.data[0].geojson["features"]
+    }
+    assert rendered_ids == expected_ids
+    assert hashlib.sha256(source_path.read_bytes()).hexdigest() == source_hash
+
+
+def test_map_figure_preserves_categories_hover_and_payload_budget_for_forecast():
+    data = load_data()
+    values = data["forward_dri"].query("horizon_months == 1")
+    figure = map_figure(get_boundaries(), values, "dri", "Forecast DRI", "Overall risk score")
+    trace = figure.data[0]
+
+    assert len(figure.data) == 1
+    assert set(trace.locations) == set(COUNTIES)
+    assert all("County:" in text and "Risk level:" in text for text in trace.text)
+    assert all("Forecast period: January 2027" in text for text in trace.text)
+    assert list(trace.colorbar.ticktext) == list(RISK_COLORS)
+    assert len(pio.to_json(figure, engine="json").encode("utf-8")) < 5 * 1024 * 1024
+
+
+def test_map_cache_key_changes_for_forecast_values_and_titles():
+    data = load_data()
+    boundaries = get_boundaries()
+    historical = latest_by_county(data["historical_dri"], "date")
+    forecast_h1 = data["forward_dri"].query("horizon_months == 1")
+
+    historical_figure = map_figure(boundaries, historical, "dri", "Historical", "DRI")
+    forecast_figure = map_figure(boundaries, forecast_h1, "dri", "Forecast", "DRI")
+    renamed_figure = map_figure(boundaries, forecast_h1, "dri", "Renamed", "DRI")
+
+    assert historical_figure.layout.title.text == "Historical"
+    assert forecast_figure.layout.title.text == "Forecast"
+    assert renamed_figure.layout.title.text == "Renamed"
+    assert list(historical_figure.data[0].text) != list(forecast_figure.data[0].text)
 
 
 def test_risk_figure_is_horizontal_and_contains_all_counties():
