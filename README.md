@@ -331,4 +331,4 @@ The application supports drought analysis and decision-making but does not repla
 
 ## License
 
-No license is currently specified in the repository. Reuse, modification, and redistribution should therefore not be assumed to be permitted without an explicit license.
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
