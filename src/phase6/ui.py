@@ -143,6 +143,33 @@ def page(title: str, subtitle: str = "", tagline: str = "MONITOR • UNDERSTAND 
     .dews-advisory.priority {{border-left-color: #b71c1c;}}
     .dews-advisory h4 {{margin: 0; color: var(--dews-navy); font-size: .98rem;}}
     .dews-advisory p {{margin: .2rem 0 0; color: var(--dews-muted); font-size: .86rem;}}
+    .dews-overview-hero {{background: linear-gradient(135deg, #f3f8fa 0%, #ffffff 72%); border: 1px solid #dce8ed;
+                         border-radius: 16px; padding: 1.25rem 1.35rem 1.35rem; margin: .7rem 0 1.25rem;}}
+    .dews-overview-hero h2 {{margin: 0; color: var(--dews-navy); font-size: 1.35rem;}}
+    .dews-overview-number {{color: var(--dews-navy); font-size: clamp(3rem, 8vw, 5.4rem); font-weight: 800;
+                           line-height: .95; letter-spacing: -.05em; margin: .55rem 0 .35rem;}}
+    .dews-overview-label {{color: var(--dews-muted); font-size: 1.02rem; font-weight: 600;}}
+    .dews-county-list {{display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .85rem;}}
+    .dews-county-chip {{background: #e8f3f5; border: 1px solid #cbe2e6; border-radius: 999px; color: var(--dews-navy);
+                       display: inline-block; font-size: .84rem; font-weight: 700; padding: .28rem .65rem;}}
+    .dews-empty {{background: #f7fafb; border: 1px dashed #c9d9df; border-radius: 10px; color: var(--dews-muted);
+                  margin-top: .75rem; padding: .7rem .8rem;}}
+    .dews-outlook {{background: #fff; border: 1px solid #e1e8ed; border-radius: 16px; overflow: hidden;
+                    box-shadow: 0 2px 8px rgba(16,42,67,.05); display: grid; grid-template-columns: repeat(3, 1fr);}}
+    .dews-outlook-period {{padding: 1.05rem 1rem 1.15rem; min-width: 0; position: relative;}}
+    .dews-outlook-period + .dews-outlook-period {{border-left: 1px solid #e6eef1;}}
+    .dews-outlook-month {{color: var(--dews-teal); font-size: .88rem; font-weight: 800; letter-spacing: .02em;}}
+    .dews-outlook-number {{color: var(--dews-navy); font-size: clamp(2.35rem, 5vw, 3.8rem); font-weight: 800;
+                          line-height: 1; margin: .65rem 0 .15rem;}}
+    .dews-outlook-label {{color: var(--dews-muted); font-size: .82rem; font-weight: 700;}}
+    .dews-outlook-track {{background: #e8eef1; border-radius: 99px; height: .42rem; margin: .8rem 0 .75rem; overflow: hidden;}}
+    .dews-outlook-fill {{background: linear-gradient(90deg, #237c86, #66aeb4); border-radius: inherit; height: 100%;}}
+    .dews-outlook-empty {{color: var(--dews-muted); font-size: .8rem; margin-top: .65rem;}}
+    .dews-outlook-counties {{color: #334e68; font-size: .82rem; line-height: 1.5;}}
+    @media (max-width: 760px) {{
+        .dews-outlook {{grid-template-columns: 1fr;}}
+        .dews-outlook-period + .dews-outlook-period {{border-left: 0; border-top: 1px solid #e6eef1;}}
+    }}
     @media (max-width: 760px) {{
         .block-container {{padding-left: .8rem; padding-right: .8rem;}}
         .dews-table-wrap {{border: 0; background: transparent; overflow: visible;}}
@@ -171,6 +198,48 @@ def metric_row(values: list[tuple[str, object, str | None]]) -> None:
         # Keep the compatibility tuple shape, but do not render question-mark
         # help icons for labels that should be self-explanatory.
         col.metric(label, value)
+
+
+def _county_chips(names: list[str]) -> str:
+    if not names:
+        return '<div class="dews-empty">No counties meet the applicable criteria.</div>'
+    return '<div class="dews-county-list">' + "".join(
+        f'<span class="dews-county-chip">{escape(str(name))}</span>' for name in names
+    ) + "</div>"
+
+
+def current_condition_summary(data) -> dict:
+    """Summarise current concerning conditions using the existing DRI assessment."""
+    latest = latest_by_county(data["historical_dri"], "date")
+    concerning = latest[latest["dri_risk_category"].isin(ELEVATED)]
+    names = concerning["county_name"].dropna().astype(str).tolist()
+    return {"count": len(names), "counties": names}
+
+
+def forecast_outlook_summary(data) -> list[dict]:
+    """Summarise model forecast records without changing their classifications."""
+    forecasts = forecast_periods(data["forecasts"])
+    summaries = []
+    for horizon in sorted(forecasts["horizon_months"].dropna().astype(int).unique()):
+        period = forecasts[forecasts["horizon_months"] == horizon]
+        at_risk = period[period["predicted_drought"].fillna(False).astype(bool)]
+        names = at_risk["county_name"].dropna().astype(str).tolist()
+        summaries.append({
+            "horizon": horizon,
+            "period": period["forecast_period"].iloc[0] if not period.empty else "Unavailable",
+            "count": len(names),
+            "counties": names,
+            "total": int(period["county_id"].nunique()),
+            "has_records": not period.empty,
+        })
+    return summaries
+
+
+def priority_attention_summary(data) -> dict:
+    """Summarise only active non-routine advisories for the overview."""
+    rows = alerts(data["forward_dri"], data["historical_dri"])
+    names = rows["county_name"].dropna().astype(str).drop_duplicates().tolist()
+    return {"count": len(names), "counties": names, "has_records": not rows.empty}
 
 
 def _display_value(value) -> str:
@@ -220,6 +289,11 @@ def risk_table(frame, value_columns=None):
     view = view.rename(columns={
         "county_name": "County", "dri_risk_category": "Overall drought risk",
         "dri": "Overall risk score", "component_availability": "Data availability",
+        "target_month": "Forecast target month",
+        "hazard_score": "Drought conditions",
+        "hazard_quality": "Drought-condition data quality",
+        "food_security_score": "Food-security conditions",
+        "vulnerability_score": "Vulnerability to drought impacts",
     })
     responsive_table(view, numeric_columns={"Overall risk score"})
 
@@ -244,21 +318,21 @@ def risk_figure(frame, category_column="dri_risk_category", value_column="dri", 
     )
     return fig
 
-def forecast_probability_figure(frame, title="Likelihood of drought by forecast period"):
+def forecast_probability_figure(frame, title="Likelihood of drought by target month"):
     chart = frame.copy()
     chart = forecast_periods(chart)
     fig = px.bar(chart, x="county_name", y="predicted_drought_probability", color="forecast_period",
                  barmode="group", range_y=[0, 1], title=title,
                  color_discrete_sequence=["#197c86", "#4d9eaa", "#9bcbd0"],
-                 labels={"predicted_drought_probability": "Likelihood of drought", "county_name": "County", "forecast_period": "Forecast period"})
+                 labels={"predicted_drought_probability": "Likelihood of drought", "county_name": "County", "forecast_period": "Forecast target month"})
     fig.update_layout(height=390, plot_bgcolor="white", paper_bgcolor="white", margin=dict(l=10, r=10, t=55, b=10))
     return fig
 
-def forward_dri_figure(frame, title="Overall drought risk by forecast period"):
+def forward_dri_figure(frame, title="Overall drought risk by target month"):
     chart = frame.copy()
     chart = forecast_periods(chart)
     fig = px.line(chart.sort_values("horizon_months"), x="forecast_period", y="dri", color="county_name",
-                  markers=True, title=title, labels={"forecast_period": "Forecast period", "dri": "Overall drought risk"})
+                  markers=True, title=title, labels={"forecast_period": "Forecast target month", "dri": "Overall drought risk"})
     fig.update_layout(height=360, plot_bgcolor="white", paper_bgcolor="white", margin=dict(l=10, r=10, t=55, b=10))
     return fig
 
@@ -403,7 +477,7 @@ def sidebar_filters(data):
         st.session_state.selected_county_id = county_id
     issue = data["forecasts"]["issue_month"].max()
     horizon = st.sidebar.selectbox(
-        "Forecast period", [1, 2, 3],
+        "Forecast target month", [1, 2, 3],
         format_func=lambda n: forecast_period_label(issue, n),
         key="global_horizon_filter",
     )
@@ -426,8 +500,8 @@ def status_summary(data) -> str:
     elevated = int(latest.dri_risk_category.isin({"High", "Very High"}).sum())
     unavailable = int(latest.dri.isna().sum())
     if unavailable:
-        return f"{elevated} of {len(COUNTIES)} counties currently have elevated overall risk. {unavailable} latest risk record(s) are unavailable and are not treated as zero."
-    return f"{elevated} of {len(COUNTIES)} counties currently have elevated overall risk based on the latest historical record."
+        return f"{elevated} of {len(COUNTIES)} counties currently have concerning overall drought risk. {unavailable} latest risk record(s) are unavailable and are not treated as zero."
+    return f"{elevated} of {len(COUNTIES)} counties currently have concerning overall drought risk based on the latest historical record."
 
 
 def rainfall_trend_figure(data, title="Rainfall conditions over time"):
@@ -508,25 +582,20 @@ def render_overview(data) -> None:
     historical = latest_by_county(data["historical_dri"], "date")
     forward = data["forward_dri"]
     alert_rows = alerts(forward, data["historical_dri"])
-    current_elevated = int(historical["dri_risk_category"].isin(ELEVATED).sum())
-    forecast_h1 = forward.loc[forward["horizon_months"] == 1]
-    forecast_elevated = int(
-        forecast_h1.loc[forecast_h1["dri_risk_category"].isin(ELEVATED), "county_id"].nunique()
-    )
-    attention_count = int(alert_rows["county_id"].nunique())
-    forecast_period = forecast_period_label(forward["forecast_issue_month"].max(), 1)
+    current = current_condition_summary(data)
+    outlook = forecast_outlook_summary(data)
+    attention = priority_attention_summary(data)
 
-    verb = "faces" if current_elevated == 1 else "face"
+    current_label = "county" if current["count"] == 1 else "counties"
     st.markdown(
-        f'<div class="dews-summary"><strong>Current conditions: {current_elevated} of {len(COUNTIES)} counties {verb} elevated drought risk.</strong></div>',
+        '<section class="dews-overview-hero">'
+        '<h2>Current drought conditions</h2>'
+        f'<div class="dews-overview-number">{current["count"]}</div>'
+        f'<div class="dews-overview-label">{current_label} currently experiencing concerning drought conditions</div>'
+        f'{_county_chips(current["counties"])}'
+        '</section>',
         unsafe_allow_html=True,
     )
-    metric_row([
-        ("ASAL counties monitored", len(COUNTIES), "Configured six-county scope"),
-        ("Currently at elevated risk", current_elevated, "Latest historical DRI classification"),
-        (f"Elevated risk in {forecast_period}", forecast_elevated, "H1 forward DRI classification"),
-        ("Counties requiring attention", attention_count, "Distinct Priority or Watch counties"),
-    ])
 
     st.divider()
     st.subheader("Current county situation")
@@ -549,24 +618,41 @@ def render_overview(data) -> None:
     st.subheader("Rainfall conditions")
     st.plotly_chart(rainfall_trend_figure(data), use_container_width=True)
 
-    st.subheader("National drought outlook")
-    forecast_cards(data)
-    outlook_col, chart_col = st.columns([1, 1.35])
-    with outlook_col:
-        responsive_table(_forecast_summary(data), numeric_columns={"Likelihood of drought", "Overall risk score"})
-    with chart_col:
-        st.plotly_chart(
-            forecast_probability_figure(data["forecasts"], "Likelihood of drought by target month"),
-            use_container_width=True,
-            config={"responsive": True, "displaylogo": False},
+    st.subheader("Three-month drought outlook")
+    outlook_html = []
+    for period in outlook:
+        if not period["has_records"]:
+            continue
+        proportion = (period["count"] / period["total"] * 100) if period["total"] else 0
+        counties = _county_chips(period["counties"])
+        if not period["counties"]:
+            counties = '<div class="dews-outlook-empty">No counties are forecast to be at risk of drought.</div>'
+        outlook_html.append(
+            '<article class="dews-outlook-period">'
+            f'<div class="dews-outlook-month">{escape(period["period"])}</div>'
+            f'<div class="dews-outlook-number">{period["count"]}</div>'
+            '<div class="dews-outlook-label">Counties at risk of drought</div>'
+            f'<div class="dews-outlook-track" aria-label="{proportion:.0f}% of counties at risk">'
+            f'<div class="dews-outlook-fill" style="width:{proportion:.1f}%"></div></div>'
+            f'{counties}</article>'
         )
+    if outlook_html:
+        st.markdown(f'<div class="dews-outlook">{"".join(outlook_html)}</div>', unsafe_allow_html=True)
+    else:
+        st.info("No forecast records are available for the three-month outlook.")
 
-    st.subheader("Priority signals and advisories")
+    st.subheader("Counties needing priority attention")
     if not alert_rows.empty:
+        st.markdown(
+            f'<div class="dews-muted">{attention["count"]} {"county" if attention["count"] == 1 else "counties"} have active priority advisories.</div>',
+            unsafe_allow_html=True,
+        )
+        st.markdown(_county_chips(attention["counties"]), unsafe_allow_html=True)
         _advisory_summary(alert_rows)
-    if not alert_rows.empty:
         if st.button("Open full Decision Support", key="overview_decision_support"):
             st.switch_page("pages/09_Alerts.py")
+    else:
+        st.success("No counties currently require attention under this assessment.")
 
     st.subheader("County risk summary")
     risk_table(historical, ["county_name", "dri_risk_category", "dri"])

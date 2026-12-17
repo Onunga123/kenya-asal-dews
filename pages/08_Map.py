@@ -4,12 +4,12 @@ from src.phase6.data import county_filter, forecast_period_label, latest_by_coun
 from src.phase6.ui import (data_status, disclosure, get_boundaries, get_data,
                            map_figure, page, sidebar_filters)
 
-page("Risk Map", "See current and forecast overall drought risk across the six ASAL counties")
+page("Risk Map", "See current and forecast overall drought risk across Kenya's ASAL counties.")
 data = get_data()
 county_id, horizon = sidebar_filters(data)
 data_status(data)
 disclosure()
-view = st.radio("Map view", ["Historical conditions", "Forecast period"], horizontal=True)
+view = st.radio("Map view", ["Historical conditions", "Forecast target month"], horizontal=True)
 if view == "Historical conditions":
     values = latest_by_county(data["historical_dri"], "date")
     title = "Latest overall drought risk by county"

@@ -28,21 +28,21 @@ def advisories(forward: pd.DataFrame, historical: pd.DataFrame, *, target_month=
         trigger = elevated.iloc[0] if not elevated.empty else None
         if len(elevated) == 3:
             priority = "Priority"
-            advisory = "Persistent elevated forward risk across all three forecast periods; review preparedness and contingency options."
-            rationale = "All three forward DRI classifications are High or Very High."
+            advisory = "Persistent concerning risk across all three forecast periods; review preparedness and contingency options."
+            rationale = "All three forward overall risk classifications are High or Very High."
         elif not elevated.empty:
             priority = "Watch"
             period = forecast_period_label(trigger.forecast_issue_month, int(trigger.horizon_months))
-            advisory = f"Elevated forward risk first appears in {period}; increase monitoring and readiness review."
+            advisory = f"Concerning forward risk first appears in {period}; increase monitoring and readiness review."
             rationale = f"{period} overall drought risk is {trigger.dri_risk_category}."
         elif current["dri_risk_category"] in ELEVATED:
             priority = "Watch"
-            advisory = "Current DRI is elevated; maintain active monitoring while forward risk is reviewed."
-            rationale = f"Latest historical DRI is {current.dri_risk_category}."
+            advisory = "Current overall drought risk is concerning; maintain active monitoring while future risk is reviewed."
+            rationale = f"Latest overall drought risk is {current.dri_risk_category}."
         else:
             priority = "Routine"
-            advisory = "No configured elevated-risk trigger; continue routine monitoring."
-            rationale = "Current and all three forecast-period DRI classifications are below the elevated threshold."
+            advisory = "No configured concern is identified; continue routine monitoring."
+            rationale = "Current and all three forecast-period risk classifications are below the concern boundary."
         rows.append({
             "county_id": county_id,
             "county_name": group.iloc[0].county_name,

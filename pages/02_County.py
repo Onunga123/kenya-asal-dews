@@ -25,7 +25,7 @@ from src.phase6.ui import (
 
 page(
     "County Monitor",
-    "Compare current conditions, historical trends and the forecast outlook across Kenya's six monitored ASAL counties",
+    "Compare current conditions, historical trends and the forecast outlook across Kenya's ASAL counties.",
 )
 data = get_data()
 county_id, horizon = sidebar_filters(data)
@@ -42,9 +42,9 @@ selected_forecasts = forecast_period_filter(forecast_records, county_id, target_
 period_label = forecast_period_label(data["forecasts"]["issue_month"].max(), horizon)
 
 if county_id is None:
-    st.markdown("### All six ASAL counties", unsafe_allow_html=True)
+    st.markdown("### All ASAL counties", unsafe_allow_html=True)
     st.caption(
-        "Compare current drought conditions, historical trends and the forecast outlook across Turkana, Marsabit, Mandera, Wajir, Garissa and Isiolo."
+        "Compare current drought conditions, historical trends and the forecast outlook across the national ASAL picture."
     )
     latest = latest_by_county(historical, "date")
     st.subheader("Current conditions comparison")
@@ -65,7 +65,7 @@ if county_id is None:
             "dri_risk_category": "Overall drought risk",
             "hazard_score": "Drought conditions",
             "food_security_score": "Food-security conditions",
-            "vulnerability_score": "Community vulnerability",
+            "vulnerability_score": "Vulnerability to drought impacts",
             "component_availability": "Data availability",
         }
     )
@@ -75,7 +75,7 @@ if county_id is None:
             "Overall risk score",
             "Drought conditions",
             "Food-security conditions",
-            "Community vulnerability",
+            "Vulnerability to drought impacts",
         },
     )
 else:
@@ -99,7 +99,7 @@ else:
         else f"{latest.food_security_score:.1f}",
     )
     metric_cols[4].metric(
-        "Community vulnerability",
+        "Vulnerability to drought impacts",
         "Unavailable"
         if latest.vulnerability_score != latest.vulnerability_score
         else f"{latest.vulnerability_score:.1f}",
@@ -122,7 +122,7 @@ else:
             "dri_risk_category": "Overall drought risk",
             "hazard_score": "Drought conditions",
             "food_security_score": "Food-security conditions",
-            "vulnerability_score": "Community vulnerability",
+            "vulnerability_score": "Vulnerability to drought impacts",
             "component_availability": "Data availability",
         }
     )
@@ -132,7 +132,7 @@ else:
             "Overall risk score",
             "Drought conditions",
             "Food-security conditions",
-            "Community vulnerability",
+            "Vulnerability to drought impacts",
         },
     )
 
@@ -161,28 +161,28 @@ else:
         columns={
             "county_name": "County",
             "target_month": "Target month",
-            "forecast_period": "Forecast period",
+            "forecast_period": "Forecast target month",
             "predicted_drought_probability": "Likelihood of drought",
             "predicted_drought": "Drought classification",
             "dri": "Overall risk score",
             "dri_risk_category": "Overall drought risk",
             "hazard_score": "Drought conditions",
             "food_security_score": "Food-security conditions",
-            "vulnerability_score": "Community vulnerability",
+            "vulnerability_score": "Vulnerability to drought impacts",
             "component_availability": "Data availability",
         }
     )
     visible_columns = [
         "County",
         "Target month",
-        "Forecast period",
+        "Forecast target month",
         "Likelihood of drought",
         "Drought classification",
         "Overall risk score",
         "Overall drought risk",
         "Drought conditions",
         "Food-security conditions",
-        "Community vulnerability",
+        "Vulnerability to drought impacts",
         "Data availability",
     ]
     responsive_table(
@@ -192,7 +192,7 @@ else:
             "Overall risk score",
             "Drought conditions",
             "Food-security conditions",
-            "Community vulnerability",
+            "Vulnerability to drought impacts",
         },
     )
 
@@ -216,7 +216,7 @@ else:
                 "county_name": "County",
                 "priority": "Priority",
                 "advisory": "Recommended action",
-                "triggering_period": "Forecast period",
+                "triggering_period": "Forecast target month",
                 "triggering_dri": "Triggering risk score",
                 "issue_date": "Forecast updated",
             }
